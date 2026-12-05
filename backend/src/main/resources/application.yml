@@ -13,6 +13,19 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  # Emailurile cu codurile (verificarea contului, parola nouă), prin Gmail-ul aplicației. Adresa și „parola de
+  # aplicație” (16 litere, fără spații) se pun în backend/.env. Fără ele, codul apare doar în log.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 8000
+      mail.smtp.writetimeout: 8000
   servlet:
     multipart:
       max-file-size: 5MB
@@ -31,6 +44,13 @@ threetimes:
   admin-password: ${ADMIN_PASSWORD:}
   # După câte raportări de la telefoane diferite o urmă e ascunsă până la moderare.
   reports-to-hide: ${REPORTS_TO_HIDE:3}
+  # Capsulele timpului (modul Viitor): se deschid de la cel mult 15 m, de mâine încolo (maxim 10 ani).
+  # test-unlock = true permite și „peste un minut” (doar pentru teste; serverul local îl pornește din docker-compose).
+  # Ceasul de test (Meniu → Jurnal de test din aplicație): antetul X-Test-Now e folosit doar dacă e true.
+  test-clock: ${TEST_CLOCK:false}
+  capsules:
+    open-radius-meters: 15
+    test-unlock: ${CAPSULE_TEST_UNLOCK:false}
   # Limitele cererii „urmele din jur”.
   max-radius-meters: 15000   # harta poate arăta tot orașul
   max-limit: 200
