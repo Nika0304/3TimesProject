@@ -13,7 +13,8 @@ namespace ThreeTimes.Past
         [SerializeField] PastEra era;
         [SerializeField] AudioClip ambience;
         [SerializeField] AudioClip bells;
-        [Range(0f, 1f)] [SerializeField] float ambienceVolume = 0.85f;
+        // Nume nou intenționat: scena păstra 0,85, prea tare (testul din 13 dec: „zgomotul de fundal deranjează”).
+        [Range(0f, 1f)] [SerializeField] float ambienceLevel = 0.22f;
         [Range(0f, 1f)] [SerializeField] float bellsVolume = 0.9f;
         [Tooltip("După cât timp de la trecerea în timp intră ambianța (s)")]
         [SerializeField] float startDelay = 1.8f;
@@ -31,6 +32,9 @@ namespace ThreeTimes.Past
             loop.spatialBlend = 0f;
             loop.volume = 0f;
             loop.clip = ambience;
+            // Murmurul sintetizat are mult fâșâit în frecvențele înalte: îl îndulcim.
+            var soft = gameObject.AddComponent<AudioLowPassFilter>();
+            soft.cutoffFrequency = 2600f;
             once = gameObject.AddComponent<AudioSource>();
             once.playOnAwake = false;
             once.spatialBlend = 0f;
@@ -43,7 +47,9 @@ namespace ThreeTimes.Past
             if (!on) activeSince = -1f;
 
             bool audible = on && Time.realtimeSinceStartup - activeSince >= startDelay;
-            float target = audible ? ambienceVolume : 0f;
+            float target = audible ? ambienceLevel : 0f;
+            // Cât vorbește ghidul, piața abia se mai aude.
+            if (GuideVoice.Instance != null && GuideVoice.Instance.Speaking) target *= 0.2f;
             loop.volume = Mathf.MoveTowards(loop.volume, target, Time.deltaTime / Mathf.Max(0.1f, fadeSeconds));
             if (loop.clip != null)
             {

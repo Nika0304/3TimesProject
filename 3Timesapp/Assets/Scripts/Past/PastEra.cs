@@ -53,11 +53,11 @@ namespace ThreeTimes.Past
         [SerializeField] float maxDistance = 240f;
         [Tooltip("Cât durează derularea anului spre un palat (s)")]
         [SerializeField] float rollSeconds = 1.3f;
-        [Tooltip("Cât se developează un palat din granulație (s)")]
-        [SerializeField] float riseSeconds = 2.8f;
+        [Tooltip("Cât durează construcția unui palat (s)")]
+        [SerializeField] float buildSeconds = 4.5f;   // nume nou: scena păstra 1,5 s
         [SerializeField] float noteSeconds = 7f;
         [Tooltip("Cât stă fiecare moment al Catedralei (1936, 1938) înainte de următorul (s)")]
-        [SerializeField] float cathedralStepSeconds = 4.5f;
+        [SerializeField] float cathedralMomentSeconds = 6.5f;   // nume nou: scena păstra 4,5 s
 
         /// <summary>Anul arătat acum în Trecut.</summary>
         public int Year { get; private set; }
@@ -110,6 +110,8 @@ namespace ThreeTimes.Past
             };
             if (mainView != null) mainView.YearTapped += BackToStart;
             if (arCamera == null) arCamera = Camera.main;
+            AnchorStand.Tracker = tracker;
+            AnchorStand.Cam = arCamera;
         }
 
         void OnDestroy()
@@ -148,7 +150,7 @@ namespace ThreeTimes.Past
             }
             if (!active) return;
 
-            if (!resolving && Time.realtimeSinceStartup >= nextResolve && (cathedralAnchor == null || entries.Exists(e => e.Anchor == null)))
+            if (!resolving && Time.realtimeSinceStartup >= nextResolve && NeedsAnchors())
                 StartCoroutine(ResolveAll());
 
             foreach (var e in entries) Show(e, e.Anchor != null && e.Spec.Year <= Year);
@@ -268,8 +270,20 @@ namespace ThreeTimes.Past
             if (transition != null) transition.Pulse(0.4f);
         }
 
+        /// <summary>O notiță nouă (clădirea sau momentul la care privești): titlu, an, text. Ghidul vocal o povestește.</summary>
+        public event System.Action<string, int, string> NoteShown;
+        /// <summary>Cât întoarce true, momentele Catedralei nu trec mai departe (ghidul încă vorbește).</summary>
+        public System.Func<bool> HoldMoments;
+        public string LastNoteTitle { get; private set; }
+        public int LastNoteYear { get; private set; }
+        public string LastNoteText { get; private set; }
+
         void Note(string title, string text, float seconds)
         {
+            LastNoteTitle = title;
+            LastNoteYear = Year;
+            LastNoteText = text;
+            NoteShown?.Invoke(title, Year, text);
             if (mainView != null) mainView.ShowPostcard(title, Year, text, seconds);
             else if (router != null) router.Toast(text, seconds);
         }
@@ -283,7 +297,7 @@ namespace ThreeTimes.Past
                 AdvanceTo(1936);
                 cathedralStage = 1;
                 CathedralNote(CathedralData.Note1936);
-                cathedralNextAt = Time.realtimeSinceStartup + cathedralStepSeconds;
+                cathedralNextAt = Time.realtimeSinceStartup + cathedralMomentSeconds;
             }
             else if (Year < 1938)
             {
@@ -301,12 +315,18 @@ namespace ThreeTimes.Past
         void CathedralSequence()
         {
             if (cathedralStage == 0 || Time.realtimeSinceStartup < cathedralNextAt) return;
+            // Cu ghidul pornit, momentul următor așteaptă până termină de povestit (plus o mică pauză).
+            if (HoldMoments != null && HoldMoments())
+            {
+                cathedralNextAt = Time.realtimeSinceStartup + 1.2f;
+                return;
+            }
             if (cathedralStage == 1)
             {
                 AdvanceTo(1938);
                 CathedralNote(CathedralData.Note1938);
                 cathedralStage = 2;
-                cathedralNextAt = Time.realtimeSinceStartup + cathedralStepSeconds;
+                cathedralNextAt = Time.realtimeSinceStartup + cathedralMomentSeconds;
             }
             else
             {
@@ -323,7 +343,7 @@ namespace ThreeTimes.Past
                 text += CathedralData.NoteOpera1920;
                 operaNotePending = false;
             }
-            Note("Catedrala Mitropolitană", text, cathedralStage == 0 ? noteSeconds : cathedralStepSeconds);
+            Note("Catedrala Mitropolitană", text, cathedralStage == 0 ? noteSeconds : cathedralMomentSeconds);
         }
 
         void ShowCathedral(int phase)
@@ -334,36 +354,53 @@ namespace ThreeTimes.Past
                     if (cathedralPhases[i] != null) cathedralPhases[i].SetActive(false);
                 if (phase >= 0 && cathedralPhases[phase] == null) cathedralPhases[phase] = CreateCathedral(phase);
                 if (phase >= 0 && cathedralPhases[phase] != null) cathedralPhases[phase].SetActive(true);
-                if (cathedralMask == null && phase >= 0 && phase < 2) cathedralMask = CreateMask();
-                if (cathedralMask != null) cathedralMask.SetActive(phase == 0 || phase == 1);
+                // Catedrala de azi rămâne ascunsă în toate cele trei momente: altfel, în 1936 și 1938 se vedea
+                // catedrala terminată prin șantier, iar în 1946 se vedeau două catedrale (testul din 7 dec).
+                bool fresh = cathedralMask == null;
+                if (fresh && phase >= 0) cathedralMask = CreateMask();
+                if (cathedralMask != null)
+                {
+                    cathedralMask.SetActive(phase >= 0);
+                    if (fresh && phase > 0) PastReveal.Apply(cathedralMask, 1f);
+                }
                 cathedralShown = phase;
                 cathedralShownAt = Time.realtimeSinceStartup;
                 cathedralReveal = 0f;
             }
             if (phase < 0 || cathedralPhases[phase] == null) return;
 
-            // Fiecare moment se developează din granulație, de jos în sus; „cerul pictat” odată cu temelia.
-            float t = Mathf.Clamp01((Time.realtimeSinceStartup - cathedralShownAt) / Mathf.Max(0.05f, riseSeconds));
-            float eased = PastReveal.Ease(t);
+            // Fiecare moment se construiește din colț, cărămidă cu cărămidă; „cerul pictat” apare odată cu temelia.
+            float t = PastReveal.Ease(Mathf.Clamp01((Time.realtimeSinceStartup - cathedralShownAt)
+                / Mathf.Max(0.05f, Mathf.Min(buildSeconds, cathedralMomentSeconds * 0.85f))));
+            var geometry = cathedralGeometry[phase];
+            float height = phase == 0 ? 2.5f : phase == 1 ? 36f : CathedralData.CrossTop;
+            var origin = geometry.SegmentStarts.Count > 0 ? geometry.SegmentStarts[0] : Vector3.zero;
+            float span = BuildSpan(geometry, origin, height);
             if (t < 1f || cathedralReveal < 1f)
             {
-                cathedralReveal = eased;
-                PastReveal.Apply(cathedralPhases[phase], eased, phase == 0 ? 3f : phase == 1 ? 40f : 80f);
-                if (cathedralMask != null && phase == 0) PastReveal.Apply(cathedralMask, eased);
+                cathedralReveal = t;
+                PastReveal.Apply(cathedralPhases[phase], t, origin, span);
+                if (cathedralMask != null && phase == 0) PastReveal.Apply(cathedralMask, t);
             }
             if (t < 1f && transition != null)
-            {
-                var geometry = cathedralGeometry[phase];
-                var anchor = cathedralAnchor.transform;
-                float y = eased * (phase == 0 ? 2f : phase == 1 ? 36f : 50f);
-                for (int s = 0; s < geometry.SegmentStarts.Count; s++)
-                {
-                    var a = anchor.TransformPoint(geometry.SegmentStarts[s] + Vector3.up * y);
-                    var b = anchor.TransformPoint(geometry.SegmentEnds[s] + Vector3.up * y);
-                    transition.EmitDustAlong(a, b, Vector3.Distance(a, b) * 6f * Time.deltaTime);
-                }
-            }
+                transition.EmitDustFront(cathedralAnchor.transform, geometry.SegmentStarts, geometry.SegmentEnds, height,
+                    origin, FrontRadius(t, span), 200f);
         }
+
+        /// <summary>Cât de departe de colț ajunge construcția: până la cel mai îndepărtat colț, sus.</summary>
+        static float BuildSpan(PalaceGeometry g, Vector3 origin, float height)
+        {
+            float far = 1f;
+            for (int i = 0; i < g.SegmentStarts.Count; i++)
+            {
+                far = Mathf.Max(far, Vector3.Distance(g.SegmentStarts[i], origin));
+                far = Mathf.Max(far, Vector3.Distance(g.SegmentEnds[i], origin));
+            }
+            return Mathf.Sqrt(far * far + height * height);
+        }
+
+        /// <summary>Raza frontului construcției la progresul t (aceeași formulă ca în shaderul PastLit).</summary>
+        static float FrontRadius(float t, float span) => Mathf.Max(0f, (t * 1.15f - 0.06f) / 0.88f) * span;
 
         GameObject CreateCathedral(int phase)
         {
@@ -409,6 +446,8 @@ namespace ThreeTimes.Past
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = skyMaterial;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // Toată catedrala de azi, de la pământ (materialul nu pictează nimic până nu primește o înălțime).
+            PastReveal.SetFloat(go, "_ClipBelowY", -100000f);
             return go;
         }
 
@@ -430,25 +469,18 @@ namespace ThreeTimes.Past
             }
             if (!on) return;
 
-            // Se developează din granulație, de jos în sus; praful auriu urcă odată cu el.
-            float t = Mathf.Clamp01((Time.realtimeSinceStartup - e.ShownAt - 0.25f) / Mathf.Max(0.05f, riseSeconds));
-            float eased = PastReveal.Ease(t);
-            if (eased != e.Reveal || t <= 0f)
+            // Se construiește cărămidă cu cărămidă din colțul primei laturi; praful auriu pe frontul care înaintează.
+            float t = PastReveal.Ease(Mathf.Clamp01((Time.realtimeSinceStartup - e.ShownAt - 0.25f) / Mathf.Max(0.05f, buildSeconds)));
+            var origin = e.Geometry.SegmentStarts.Count > 0 ? e.Geometry.SegmentStarts[0] : Vector3.zero;
+            float span = BuildSpan(e.Geometry, origin, e.Spec.Height);
+            if (t != e.Reveal || t <= 0f)
             {
-                e.Reveal = eased;
-                PastReveal.Apply(go, eased, e.Spec.Height);
+                e.Reveal = t;
+                PastReveal.Apply(go, t, origin, span);
             }
             if (t > 0f && t < 1f && transition != null)
-            {
-                var anchor = e.Anchor.transform;
-                float y = eased * e.Spec.Height;
-                for (int s = 0; s < e.Geometry.SegmentStarts.Count; s++)
-                {
-                    var a = anchor.TransformPoint(e.Geometry.SegmentStarts[s] + Vector3.up * y);
-                    var b = anchor.TransformPoint(e.Geometry.SegmentEnds[s] + Vector3.up * y);
-                    transition.EmitDustAlong(a, b, Vector3.Distance(a, b) * 6f * Time.deltaTime);
-                }
-            }
+                transition.EmitDustFront(e.Anchor.transform, e.Geometry.SegmentStarts, e.Geometry.SegmentEnds, e.Spec.Height,
+                    origin, FrontRadius(t, span), 160f);
         }
 
         void Create(Entry e)
@@ -467,56 +499,79 @@ namespace ThreeTimes.Past
 
         // ---------------------------------------------------------------- ancorele
 
+        /// <summary>Lipsește o ancoră sau localizarea s-a îmbunătățit mult față de cea a unei ancore.</summary>
+        bool NeedsAnchors()
+        {
+            if (cathedralAnchor == null || entries.Exists(e => e.Anchor == null)) return true;
+            if (!tracker.Fix.HasValue) return false;
+            var fix = tracker.Fix.Value;
+            if (Better(cathedralAnchor, fix)) return true;
+            return entries.Exists(e => Better(e.Anchor, fix));
+        }
+
+        static bool Better(GameObject anchor, GeoFix fix)
+        {
+            var stand = anchor != null ? anchor.GetComponent<AnchorStand>() : null;
+            return stand != null && stand.WantsBetter(fix);
+        }
+
+        /// <summary>
+        /// Ancorele ARCore (pe teren) pentru palate și Catedrală, fiecare sub un AnchorStand care ține clădirea pe
+        /// pământ, dreaptă și liniștită. Când localizarea devine mult mai bună, ancora se refăce și clădirea alunecă
+        /// lin în locul corect.
+        /// </summary>
         IEnumerator ResolveAll()
         {
             resolving = true;
             foreach (var e in entries)
             {
-                if (e.Anchor != null) continue;
                 if (!tracker.Running || !tracker.Fix.HasValue) break;
                 var fix = tracker.Fix.Value;
-                var promise = anchorManager.ResolveAnchorOnTerrainAsync(e.Lat, e.Lon, 0, Quaternion.identity);
-                yield return promise;
-
-                GameObject result = null;
-                var r = promise.State == PromiseState.Done ? promise.Result : null;
-                if (r != null && r.TerrainAnchorState == TerrainAnchorState.Success && r.Anchor != null)
-                {
-                    result = r.Anchor.gameObject;
-                }
-                else
-                {
-                    var fallback = anchorManager.AddAnchor(e.Lat, e.Lon, fix.Altitude - 1.4, Quaternion.identity);
-                    result = fallback != null ? fallback.gameObject : null;
-                }
+                if (e.Anchor != null && !Better(e.Anchor, fix)) continue;
+                GameObject raw = null;
+                bool fallback = false;
+                yield return Resolve(e.Lat, e.Lon, fix, (g, f) => { raw = g; fallback = f; });
                 if (!tracker.Running)
                 {
-                    if (result != null) Destroy(result);
+                    if (raw != null) Destroy(raw);
                     break;
                 }
-                e.Anchor = result;
+                if (raw == null) continue;
+                if (e.Anchor == null) e.Anchor = AnchorStand.Create(e.Spec.Name + " (ancoră)", raw, fix, fallback).gameObject;
+                else e.Anchor.GetComponent<AnchorStand>().Replace(raw, fix, fallback);
             }
-            if (cathedralAnchor == null && tracker.Running && tracker.Fix.HasValue)
+            if (tracker.Running && tracker.Fix.HasValue && (cathedralAnchor == null || Better(cathedralAnchor, tracker.Fix.Value)))
             {
                 var fix = tracker.Fix.Value;
-                var promise = anchorManager.ResolveAnchorOnTerrainAsync(CathedralData.Lat, CathedralData.Lon, 0, Quaternion.identity);
-                yield return promise;
-                var r = promise.State == PromiseState.Done ? promise.Result : null;
-                GameObject result = null;
-                if (r != null && r.TerrainAnchorState == TerrainAnchorState.Success && r.Anchor != null) result = r.Anchor.gameObject;
-                else
+                GameObject raw = null;
+                bool fallback = false;
+                yield return Resolve(CathedralData.Lat, CathedralData.Lon, fix, (g, f) => { raw = g; fallback = f; });
+                if (!tracker.Running) { if (raw != null) Destroy(raw); }
+                else if (raw != null)
                 {
-                    var fallback = anchorManager.AddAnchor(CathedralData.Lat, CathedralData.Lon, fix.Altitude - 1.4, Quaternion.identity);
-                    result = fallback != null ? fallback.gameObject : null;
+                    if (cathedralAnchor == null) cathedralAnchor = AnchorStand.Create("Catedrala (ancoră)", raw, fix, fallback).gameObject;
+                    else cathedralAnchor.GetComponent<AnchorStand>().Replace(raw, fix, fallback);
                 }
-                if (tracker.Running) cathedralAnchor = result;
-                else if (result != null) Destroy(result);
             }
             int ok = entries.FindAll(x => x.Anchor != null).Count;
             TestLog.Add($"Palatele din 1912–1914: {ok} din {entries.Count} ancorate; Catedrala: {(cathedralAnchor != null ? "ancorată" : "neancorată")}");
             resolving = false;
-            // Ce n-a mers se mai încearcă peste câteva secunde, nu la fiecare cadru.
-            nextResolve = Time.realtimeSinceStartup + 5f;
+            // Ce n-a mers (sau o ancoră mai bună) se mai încearcă peste câteva secunde, nu la fiecare cadru.
+            nextResolve = Time.realtimeSinceStartup + 6f;
+        }
+
+        IEnumerator Resolve(double lat, double lon, GeoFix fix, System.Action<GameObject, bool> done)
+        {
+            var promise = anchorManager.ResolveAnchorOnTerrainAsync(lat, lon, 0, Quaternion.identity);
+            yield return promise;
+            var r = promise.State == PromiseState.Done ? promise.Result : null;
+            if (r != null && r.TerrainAnchorState == TerrainAnchorState.Success && r.Anchor != null)
+            {
+                done(r.Anchor.gameObject, false);
+                yield break;
+            }
+            var fallback = anchorManager.AddAnchor(lat, lon, fix.Altitude - 1.4, Quaternion.identity);
+            done(fallback != null ? fallback.gameObject : null, true);
         }
 
         void Forget()
@@ -530,6 +585,7 @@ namespace ThreeTimes.Past
             }
             if (cathedralAnchor != null) Destroy(cathedralAnchor);
             cathedralAnchor = null;
+            AnchorStand.ResetGround();
             cathedralMask = null;
             for (int i = 0; i < cathedralPhases.Length; i++) cathedralPhases[i] = null;
             cathedralShown = -1;

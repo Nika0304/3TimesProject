@@ -1,0 +1,1 @@
+Voce: Sulafat (Gemini TTS, Google). Texte: Assets/Scripts/Past/GuideTexts.cs.

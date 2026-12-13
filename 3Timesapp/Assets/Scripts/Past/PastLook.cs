@@ -85,7 +85,14 @@ namespace ThreeTimes.Past
             weight = Mathf.MoveTowards(weight, target, Time.deltaTime / Mathf.Max(0.05f, fadeSeconds));
 
             if (volume != null) volume.weight = weight;
-            if (cameraData != null) cameraData.renderPostProcessing = weight > 0.001f;
+            if (cameraData != null)
+            {
+                bool on = weight > 0.001f;
+                cameraData.renderPostProcessing = on;
+                // „Cerul pictat” copiază cerul real din imaginea camerei: în Trecut camera păstrează o copie a ei.
+                var colorOption = on ? CameraOverrideOption.On : CameraOverrideOption.UsePipelineSettings;
+                if (cameraData.requiresColorOption != colorOption) cameraData.requiresColorOption = colorOption;
+            }
             if (sun != null)
             {
                 float measuredIntensity = baseIntensity * Mathf.Lerp(nightFactor, 1f, Brightness);

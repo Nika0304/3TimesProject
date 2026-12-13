@@ -41,10 +41,11 @@ namespace ThreeTimes.Past
         [Header("Când apare")]
         [Tooltip("Fațada apare doar dacă ești la cel mult atâția metri de ea")]
         [SerializeField] float visibleRadius = 400f;
-        [Tooltip("Cât durează apariția (s): fațada crește din pământ")]
-        [SerializeField] float riseSeconds = 3.0f;
-        [Tooltip("Cât așteaptă fațada din 1900 înainte să se developeze (s): întâi blițul și dizolvarea Operei de azi")]
-        [SerializeField] float riseDelay = 1.5f;
+        // Nume noi intenționat: scena păstra valorile vechi (1,6 s), care le acopereau pe cele din cod.
+        [Tooltip("Cât durează construcția fațadei cărămidă cu cărămidă (s)")]
+        [SerializeField] float buildSeconds = 6.5f;
+        [Tooltip("Cât așteaptă fațada din 1900 înainte să înceapă construcția (s): întâi blițul proiectorului")]
+        [SerializeField] float buildDelay = 0.8f;
 
         GameObject anchor;
         GameObject facade;
@@ -62,9 +63,13 @@ namespace ThreeTimes.Past
         public Transform Facade => facade != null ? facade.transform : null;
         /// <summary>De cât timp se vede fațada (s), sau −1.</summary>
         public float VisibleFor => FacadeVisible ? Time.realtimeSinceStartup - shownAt : -1f;
-        /// <summary>Cât s-a developat fațada, 0..1 (pentru praful auriu și cerul pictat).</summary>
+        /// <summary>Cât s-a construit fațada, 0..1 (pentru praful auriu și cerul pictat).</summary>
         public float RiseProgress { get; private set; }
-        /// <summary>Ancora fațadei (fără scara de creștere), sau null.</summary>
+        /// <summary>Colțul de unde începe construcția fațadei, în coordonatele modelului (m).</summary>
+        public static readonly Vector3 BuildOrigin = new Vector3(-21.5f, 0f, 0.5f);
+        /// <summary>Distanța de la colț până la cel mai îndepărtat punct al fațadei (m).</summary>
+        public const float BuildSpan = 50f;
+        /// <summary>Ancora fațadei, sau null.</summary>
         public Transform Anchor => anchor != null ? anchor.transform : null;
         /// <summary>Scara fațadei față de model.</summary>
         public float Scale => scale;
@@ -192,13 +197,14 @@ namespace ThreeTimes.Past
             }
             if (on)
             {
-                // Fațada se „developează” din granulație, de jos în sus, ca o fotografie veche (shader PastLit).
-                float t = Mathf.Clamp01((Time.realtimeSinceStartup - shownAt - riseDelay) / Mathf.Max(0.01f, riseSeconds));
+                // Fațada se construiește cărămidă cu cărămidă din colțul din stânga jos (shader PastLit).
+                // Pornește încet, prinde viteză la mijloc și încetinește la ultimele cărămizi de sus.
+                float t = Mathf.Clamp01((Time.realtimeSinceStartup - shownAt - buildDelay) / Mathf.Max(0.01f, buildSeconds));
                 float reveal = PastReveal.Ease(t);
                 if (reveal != RiseProgress || t <= 0f)
                 {
                     RiseProgress = reveal;
-                    PastReveal.Apply(facade, reveal, 30f);
+                    PastReveal.Apply(facade, reveal, BuildOrigin, BuildSpan);
                 }
             }
         }

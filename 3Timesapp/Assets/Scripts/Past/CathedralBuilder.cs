@@ -70,8 +70,8 @@ namespace ThreeTimes.Past
             {
                 var p = Make(part.Outline);
                 var pts = new List<Vector3>();
-                foreach (var v in p.Points) pts.Add(p.Center + (v - p.Center) * (1f + 0.5f / Mathf.Max(1f, p.Radius)));
-                var inflated = new Poly { Points = pts, Area = p.Area, Center = p.Center, Radius = p.Radius + 0.5f };
+                foreach (var v in p.Points) pts.Add(p.Center + (v - p.Center) * (1f + 1.5f / Mathf.Max(1f, p.Radius)));
+                var inflated = new Poly { Points = pts, Area = p.Area, Center = p.Center, Radius = p.Radius + 1.5f };
                 Walls(f, inflated, part.MinHeight, part.Height + 0.4f, Stone);
                 Cap(f, inflated, part.Height + 0.4f, Stone);
             }

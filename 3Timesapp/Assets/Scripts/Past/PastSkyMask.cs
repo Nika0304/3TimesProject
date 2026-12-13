@@ -58,6 +58,8 @@ namespace ThreeTimes.Past
         Transform fallbackOwner;
         bool loggedSource;
         float lastReveal = -1f;
+        [Tooltip("De la ce înălțime a fațadei vechi în sus se pictează cerul (m, în model)")]
+        [SerializeField] float clipAboveFacade = 17f;
         int lastNear = -1;
 
         void OnEnable()
@@ -130,10 +132,22 @@ namespace ThreeTimes.Past
             if (on)
             {
                 float reveal = past.RiseProgress;
-                if (reveal != lastReveal || near != lastNear)
+                // În fiecare cadru: ARCore înlocuiește clădirile din mers, iar una nouă, fără tăietura de la 17 m,
+                // picta cerul până jos (petele albe din testul din 6 dec).
                 {
-                    foreach (var b in buildings.Values) if (b.nearFacade) PastReveal.Apply(b.go, reveal);
-                    if (fallback != null && useFallback) PastReveal.Apply(fallback, reveal);
+                    // Cerul doar deasupra cornișei fațadei vechi (≈ 17 m), nu până jos: altfel pare un fundal lipit.
+                    float clipY = facade.position.y + clipAboveFacade * facade.lossyScale.y;
+                    foreach (var b in buildings.Values)
+                        if (b.nearFacade)
+                        {
+                            PastReveal.Apply(b.go, reveal);
+                            PastReveal.SetFloat(b.go, "_ClipBelowY", clipY);
+                        }
+                    if (fallback != null && useFallback)
+                    {
+                        PastReveal.Apply(fallback, reveal);
+                        PastReveal.SetFloat(fallback, "_ClipBelowY", clipY);
+                    }
                     lastReveal = reveal;
                     lastNear = near;
                 }

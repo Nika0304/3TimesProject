@@ -21,7 +21,6 @@ namespace ThreeTimes.UI
         [SerializeField] GeospatialTracker tracker;
 
         [Header("Funcții gata (restul afișează „în curând”)")]
-        [SerializeField] bool pastReady = false;
 
         public TimeMode Mode { get; private set; } = TimeMode.Present;
 
@@ -661,7 +660,7 @@ namespace ThreeTimes.UI
                     traceSheet.Open();
                     break;
                 case TimeMode.Past:
-                    Raise(pastReady ? GuideRequested : null, "Ghidul vocal și fațadele vin în etapa următoare.");
+                    Raise(GuideRequested, "Ghidul vocal pornește în câteva secunde.");
                     break;
                 case TimeMode.Future:
                     if (!CameraOn) { router.Toast("Pornește camera ca să lași o capsulă exact aici."); break; }
@@ -674,6 +673,16 @@ namespace ThreeTimes.UI
                     CreateCapsuleRequested?.Invoke();
                     break;
             }
+        }
+
+        bool guideActive;
+
+        /// <summary>Ghidul vocal din Trecut: butonul principal devine „Oprește ghidul” cât timp e pornit.</summary>
+        public void SetGuideActive(bool on)
+        {
+            guideActive = on;
+            if (actionPrimary != null && Mode == TimeMode.Past)
+                actionPrimary.text = on ? "Oprește ghidul" : Look(TimeMode.Past).Primary;
         }
 
         void Raise(Action action, string fallbackMessage)
@@ -778,7 +787,7 @@ namespace ThreeTimes.UI
                 }).StartingIn(180);
             }
             modeHint.text = m == TimeMode.Present ? PresentHint() : look.Hint;
-            actionPrimary.text = look.Primary;
+            actionPrimary.text = m == TimeMode.Past && guideActive ? "Oprește ghidul" : look.Primary;
 
             labelPast.EnableInClassList("time-label--past-active", m == TimeMode.Past);
             labelPresent.EnableInClassList("time-label--active", m == TimeMode.Present);

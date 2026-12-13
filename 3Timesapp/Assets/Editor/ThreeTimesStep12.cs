@@ -8,11 +8,11 @@ using UnityEngine;
 namespace ThreeTimes.EditorTools
 {
     /// <summary>
-    /// Trecutul, „developarea” din granulație: trece materialele clădirilor din Trecut (fațada Operei, palatele,
+    /// Trecutul, construcția cărămidă cu cărămidă: trece materialele clădirilor din Trecut (fațada Operei, palatele,
     /// Catedrala: Opera1900_*, PalaceAwning, PalaceSign, CathedralTiles, Flag) pe shaderul ThreeTimes/PastLit, care le
-    /// face să apară din granulație, de jos în sus, cu o margine aurie. Culorile, texturile și luciul rămân.
-    /// Leagă și „cerul pictat” de PastTransition, ca Opera de azi să se dizolve în particule înainte.
-    /// Meniu: Tools → 3Times → 12. Trecutul: clădirile apar din granulație
+    /// ridică din colț, cărămidă cu cărămidă, cu mortar auriu. Culorile, texturile și luciul rămân.
+    /// Pune și vechimea zidurilor (pete, dâre) și reflexia cerului în geamuri. Se poate rula din nou oricând.
+    /// Meniu: Tools → 3Times → 12. Trecutul: clădirile se construiesc (cărămidă cu cărămidă)
     /// </summary>
     public static class ThreeTimesStep12
     {
@@ -23,7 +23,7 @@ namespace ThreeTimes.EditorTools
             "PalaceAwning", "PalaceSign", "CathedralTiles", "Flag",
         };
 
-        [MenuItem("Tools/3Times/12. Trecutul: clădirile apar din granulație", priority = 12)]
+        [MenuItem("Tools/3Times/12. Trecutul: clădirile se construiesc (cărămidă cu cărămidă)", priority = 12)]
         public static void Run()
         {
             if (EditorApplication.isPlaying)
@@ -54,34 +54,27 @@ namespace ThreeTimes.EditorTools
                 if (map != null) { material.SetTexture("_BaseMap", map); material.SetTextureScale("_BaseMap", scale); }
                 material.SetFloat("_Smoothness", name == "CathedralTiles" ? smooth : Mathf.Min(smooth, 0.25f));
                 material.SetFloat("_Reveal", 1f);
+                // Vechimea: zidurile o au toată; firmele, copertinele, steagurile și țigla mai puțin.
+                material.SetFloat("_Weather", name == "PalaceSign" ? 0.3f : name == "PalaceAwning" ? 0.5f :
+                    name == "Flag" ? 0.2f : name == "CathedralTiles" ? 0.4f : name == "Opera1900_Ferestre" ? 0.3f : 1f);
+                // Geamurile reflectă cerul.
+                material.SetFloat("_Reflect", name == "Opera1900_Ferestre" ? 0.7f : 0f);
                 material.SetFloat("_Cull", name == "Flag" || name == "PalaceAwning" ? 0f : 2f);
+                // Ordinea din shader (după cerul pictat); materialele URP Lit aveau ordinea 2000 salvată.
+                material.renderQueue = -1;
                 EditorUtility.SetDirty(material);
                 done++;
             }
+            var sky = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Past/SkyMask.mat");
+            if (sky != null) { sky.renderQueue = -1; EditorUtility.SetDirty(sky); }
             AssetDatabase.SaveAssets();
 
-            // Opera de azi se dizolvă: PastTransition are nevoie de materialul cerului.
-            if (PrefabStageUtility.GetCurrentPrefabStage() != null) StageUtility.GoToMainStage();
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var scene = EditorSceneManager.OpenScene("Assets/Scenes/Main.unity", OpenSceneMode.Single);
-            var app = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "App");
-            var transition = app != null ? app.GetComponent<PastTransition>() : null;
-            var sky = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Past/SkyMask.mat");
-            if (transition != null && sky != null)
-            {
-                var so = new SerializedObject(transition);
-                so.FindProperty("skyMaterial").objectReferenceValue = sky;
-                so.ApplyModifiedPropertiesWithoutUndo();
-                EditorSceneManager.MarkSceneDirty(scene);
-                EditorSceneManager.SaveScene(scene);
-            }
-            else missing.Add("PastTransition sau SkyMask.mat (pașii 7–8)");
-            Debug.Log($"[3Times Setup] Trecutul: {done} materiale pe ThreeTimes/PastLit (developare din granulație).");
-            EditorUtility.DisplayDialog("3Times: developarea",
+            Debug.Log($"[3Times Setup] Trecutul: {done} materiale pe ThreeTimes/PastLit (construcție din colț, vechime).");
+            EditorUtility.DisplayDialog("3Times: construcția",
                 $"Gata: {done} materiale trecute pe ThreeTimes/PastLit." +
                 (missing.Count > 0 ? $"\nLipsesc: {string.Join(", ", missing)} (rulează pașii 5, 9 și 10)." : "") +
-                "\n\nPe telefon, la intrarea în Trecut: bliț, Opera de azi se dizolvă în particule, apoi fațada din 1900 " +
-                "se developează din granulație, de jos în sus, cu o margine aurie. Palatele și Catedrala apar la fel.", "OK");
+                "\n\nPe telefon, Opera din 1900 se construiește cărămidă cu cărămidă din colțul din stânga jos, " +
+                "peste Opera de azi; palatele și Catedrala la fel. Zidurile au vechime, geamurile reflectă cerul.", "OK");
         }
     }
 }

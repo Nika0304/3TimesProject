@@ -84,6 +84,9 @@ namespace ThreeTimes.Past
         const float Sidewalk = 6.5f;     // lățimea pavajului din fața clădirii
         const float LampOffset = 3.6f;   // felinarele, de la zid
         const float LampSpacing = 21f;
+        // Grosimea feței zidului: golurile (ferestre, vitrine, uși) sunt adâncite cu atât, ca la o clădire reală.
+        // Înainte zidul era un singur plan cu ferestrele lipite pe el, iar palatele păreau plate (testul din 6 dec).
+        const float Depth = 0.34f;
 
         static readonly FacadeMaterial Stone = FacadeMaterial.Stone, Trim = FacadeMaterial.Trim, Rustic = FacadeMaterial.Rustic,
             Glass = FacadeMaterial.Glass, Roof = FacadeMaterial.Roof, Ornament = FacadeMaterial.Sculpture, Dark = FacadeMaterial.Shadow;
@@ -118,11 +121,13 @@ namespace ThreeTimes.Past
                 var dir = (b - a) / length;
                 var normal = Vector3.Cross(dir, Vector3.up);
 
-                var body = new FacadeMesh();
+                var body = new FacadeMesh();     // zidul gros, cu golurile și ce e în fundul lor (geamuri)
+                var relief = new FacadeMesh();   // ce stă pe fața zidului: brâie, ancadramente, cornișă, acoperiș
                 var decor = new DecorMesh();
-                BuildSegment(p, body, decor, length, s == main, s == pedimentSegment, s == 0, s == pts.Count - 2, ref signCursor);
+                BuildSegment(p, body, relief, decor, length, s == main, s == pedimentSegment, s == 0, s == pts.Count - 2, ref signCursor);
                 Append(g.Body, body, a, dir, normal);
-                Append(g.Decor, decor, a, dir, normal);
+                Append(g.Body, relief, a + normal * Depth, dir, normal);
+                Append(g.Decor, decor, a + normal * Depth, dir, normal);
 
                 g.SegmentStarts.Add(a);
                 g.SegmentEnds.Add(b);
@@ -154,25 +159,29 @@ namespace ThreeTimes.Past
         // ---------------------------------------------------------------- o latură
 
         // Coordonate locale: x de-a lungul laturii (0..length), y în sus, z în afară (spre piață / stradă).
-        static void BuildSegment(PalaceSpec p, FacadeMesh f, DecorMesh d, float length, bool isMain, bool pediment,
+        // În „body”, z = 0 e fundul zidului și z = Depth fața lui; în „relief” și „decor”, z = 0 e fața zidului.
+        static void BuildSegment(PalaceSpec p, FacadeMesh f, FacadeMesh r, DecorMesh d, float length, bool isMain, bool pediment,
                                  bool first, bool last, ref int signCursor)
         {
             float hc = p.Cornice;
-            // Zidul, cu puțin peste capete ca să se închidă colțurile.
+            var holes = new List<Vector4>();   // golurile din zid: (x0, x1, y0, y1)
+
+            // Fundul zidului (se vede doar prin rosturi și colțurile arcelor).
             f.Quad(new Vector3(-0.05f, 0, 0), new Vector3(length + 0.05f, 0, 0), new Vector3(length + 0.05f, hc, 0),
                    new Vector3(-0.05f, hc, 0), Vector3.forward, Stone);
             // Soclul și brâul de deasupra parterului.
-            f.Box(-0.1f, length + 0.1f, 0f, 0.55f, 0f, 0.14f, Rustic);
-            f.Box(-0.1f, length + 0.1f, Ground - 0.15f, Ground + 0.2f, 0f, 0.28f, Trim);
-            // Cornișa (în trepte) și friza de sub ea.
-            f.Box(-0.3f, length + 0.3f, hc - 0.9f, hc - 0.6f, 0f, 0.18f, Trim);
-            f.Box(-0.4f, length + 0.4f, hc - 0.5f, hc - 0.2f, 0f, 0.55f, Trim);
-            f.Box(-0.5f, length + 0.5f, hc - 0.2f, hc, 0f, 0.85f, Trim);
-
-            Roofs(p, f, length, first, last);
+            r.Box(-0.1f, length + 0.1f, 0f, 0.55f, 0f, 0.14f, Rustic);
+            r.Box(-0.1f, length + 0.1f, Ground - 0.15f, Ground + 0.2f, 0f, 0.3f, Trim);
+            r.Box(-0.1f, length + 0.1f, Ground + 0.05f, Ground + 0.2f, 0.3f, 0.38f, Trim);
+            Cornice(r, length, hc);
+            Roofs(p, r, length, first, last);
 
             // Laturile foarte scurte (colțuri teșite, trepte): doar zid, brâie, acoperiș.
-            if (length < 2.6f) return;
+            if (length < 2.6f)
+            {
+                WallFill(f, length, hc, holes);
+                return;
+            }
 
             int bays = Mathf.Max(1, Mathf.RoundToInt(length / p.BayWidth));
             float bw = length / bays;
@@ -187,10 +196,10 @@ namespace ThreeTimes.Past
 
                 // Parterul: vitrine sau ușă.
                 bool door = i % 4 == 2 || bays == 1;
-                if (door) Door(f, cx);
+                if (door) Door(f, r, holes, cx);
                 else
                 {
-                    ShopWindow(f, cx, bw);
+                    ShopWindow(f, r, holes, cx, bw);
                     if (p.Signs.Length > 0 && (signCursor % 3 != 2 || bays < 3))
                     {
                         int row = p.Signs[signCursor % p.Signs.Length];
@@ -203,21 +212,27 @@ namespace ThreeTimes.Past
                 // Etajele.
                 if (bayWindow)
                 {
-                    BayWindow(f, cx, top, floorH, p.Floors);
+                    BayWindow(r, cx, top, floorH, p.Floors);
                     continue;
                 }
                 for (int j = 0; j < p.Floors; j++)
                 {
                     float y0 = Ground + 0.2f + j * floorH;
-                    Windows(p, f, cx, y0, floorH, j);
+                    Windows(p, f, r, holes, cx, y0, floorH, j, i);
                 }
             }
 
+            // Lesene între travee la etaje (ritmul vertical al fațadei).
+            for (int i = 1; i < bays; i++)
+            {
+                float x = i * bw;
+                r.Box(x - 0.24f, x + 0.24f, Ground + 0.2f, top, 0f, 0.1f, Stone);
+            }
             // Brâurile dintre etaje.
             for (int j = 1; j < p.Floors; j++)
             {
                 float y = Ground + 0.2f + j * floorH;
-                f.Box(-0.05f, length + 0.05f, y - 0.1f, y + 0.1f, 0f, 0.12f, Trim);
+                r.Box(-0.05f, length + 0.05f, y - 0.1f, y + 0.1f, 0f, 0.16f, Trim);
             }
 
             // Frontoane curbe (Secession) pe latura principală.
@@ -227,27 +242,85 @@ namespace ThreeTimes.Past
                 {
                     float cx = (i + 0.5f) * bw;
                     float half = Mathf.Min(bw * 1.1f, 4.2f);
-                    f.Box(cx - half, cx + half, hc, hc + 1.6f, -0.3f, 0.25f, Stone);
-                    f.SegmentPediment(cx - half - 0.2f, cx + half + 0.2f, hc + 1.6f, 2.2f, -0.3f, 0.35f, 12, Trim);
-                    f.SegmentPediment(cx - half, cx + half, hc + 1.6f, 1.9f, -0.3f, 0.3f, 12, Stone);
-                    f.Disc(cx, hc + 2.0f, 0.65f, 0.3f, 0.36f, 14, Glass);
-                    f.Box(cx - half + 0.4f, cx + half - 0.4f, hc + 0.3f, hc + 0.9f, 0.25f, 0.33f, Ornament);
+                    r.Box(cx - half, cx + half, hc, hc + 1.6f, -0.3f, 0.25f, Stone);
+                    r.SegmentPediment(cx - half - 0.2f, cx + half + 0.2f, hc + 1.6f, 2.2f, -0.3f, 0.35f, 12, Trim);
+                    r.SegmentPediment(cx - half, cx + half, hc + 1.6f, 1.9f, -0.3f, 0.3f, 12, Stone);
+                    r.Disc(cx, hc + 2.0f, 0.65f, 0.3f, 0.36f, 14, Glass);
+                    r.Disc(cx, hc + 2.0f, 0.8f, 0.25f, 0.3f, 14, Trim);
+                    r.Box(cx - half + 0.4f, cx + half - 0.4f, hc + 0.3f, hc + 0.9f, 0.25f, 0.33f, Ornament);
+                    r.Box(cx - half, cx - half + 0.45f, hc, hc + 1.6f, 0.25f, 0.4f, Trim);
+                    r.Box(cx + half - 0.45f, cx + half, hc, hc + 1.6f, 0.25f, 0.4f, Trim);
                 }
             }
             // Fronton triunghiular (eclectic), la mijlocul laturii.
             if (pediment)
             {
                 float cx = length / 2, half = Mathf.Min(length * 0.35f, 7f);
-                f.Box(cx - half, cx + half, hc, hc + 1.2f, -0.3f, 0.3f, Stone);
-                f.Pediment(cx - half - 0.4f, cx + half + 0.4f, hc + 1.2f, 3.4f, -0.3f, 0.5f, Trim);
-                f.Pediment(cx - half, cx + half, hc + 1.3f, 2.9f, -0.3f, 0.55f, Stone);
-                f.Disc(cx, hc + 2.4f, 0.75f, 0.55f, 0.65f, 16, Ornament);
+                r.Box(cx - half, cx + half, hc, hc + 1.2f, -0.3f, 0.3f, Stone);
+                r.Pediment(cx - half - 0.4f, cx + half + 0.4f, hc + 1.2f, 3.4f, -0.3f, 0.5f, Trim);
+                r.Pediment(cx - half, cx + half, hc + 1.3f, 2.9f, -0.3f, 0.55f, Stone);
+                r.Disc(cx, hc + 2.4f, 0.75f, 0.55f, 0.65f, 16, Ornament);
+                r.Disc(cx, hc + 2.4f, 0.95f, 0.5f, 0.56f, 16, Trim);
             }
 
+            WallFill(f, length, hc, holes);
+
             // Felinarele și pavajul de pe trotuar.
-            for (float x = Mathf.Min(6f, length / 2); x < length - 2.5f; x += LampSpacing) Lamp(f, d, x, LampOffset);
+            for (float x = Mathf.Min(6f, length / 2); x < length - 2.5f; x += LampSpacing) Lamp(r, d, x, LampOffset);
             d.Quad(new Vector3(0, 0.03f, 0.05f), new Vector3(length, 0.03f, 0.05f), new Vector3(length, 0.03f, Sidewalk), new Vector3(0, 0.03f, Sidewalk),
                    new Vector2(0, 0), new Vector2(length / 2.4f, 0), new Vector2(length / 2.4f, 1), new Vector2(0, 1), Vector3.up, DecorMaterial.Paving);
+        }
+
+        /// <summary>
+        /// Fața zidului (grosimea Depth), cu golurile tăiate în ea: benzi orizontale între marginile golurilor, iar în
+        /// fiecare bandă bucățile de zid dintre goluri. Laturile bucăților sunt glafurile, care dau adâncimea.
+        /// Parterul are bosaje: asize de piatră despărțite de rosturi adânci.
+        /// </summary>
+        static void WallFill(FacadeMesh f, float length, float hc, List<Vector4> holes)
+        {
+            var ys = new List<float> { 0f, hc };
+            foreach (var h in holes) { ys.Add(Mathf.Clamp(h.z, 0f, hc)); ys.Add(Mathf.Clamp(h.w, 0f, hc)); }
+            const float course = 0.62f, joint = 0.07f;
+            for (float y = 0.55f + course; y < Ground - 0.2f; y += course) { ys.Add(y - joint); ys.Add(y); }
+            ys.Add(0.55f);
+            ys.Add(Ground - 0.15f);
+            ys.Sort();
+
+            var cuts = new List<Vector2>();
+            for (int k = 0; k < ys.Count - 1; k++)
+            {
+                float ya = ys[k], yb = ys[k + 1];
+                if (yb - ya < 0.005f) continue;
+                float ym = (ya + yb) / 2;
+                bool rustic = ym < Ground - 0.15f && ym > 0.55f;
+                bool isJoint = rustic && Mathf.Repeat(ym - 0.55f, course) > course - joint;
+                float z1 = isJoint ? Depth - 0.08f : Depth;
+                var m = ym < Ground ? Rustic : Stone;
+
+                cuts.Clear();
+                foreach (var h in holes)
+                    if (h.z <= ya + 0.001f && h.w >= yb - 0.001f) cuts.Add(new Vector2(h.x, h.y));
+                cuts.Sort((u, v) => u.x.CompareTo(v.x));
+                float x = -0.05f;
+                foreach (var c in cuts)
+                {
+                    if (c.x > x + 0.005f) f.Box(x, c.x, ya, yb, 0f, z1, m);
+                    x = Mathf.Max(x, c.y);
+                }
+                if (length + 0.05f > x + 0.005f) f.Box(x, length + 0.05f, ya, yb, 0f, z1, m);
+            }
+        }
+
+        /// <summary>Cornișa: friză, denticuli, trepte tot mai ieșite și console sub ultima.</summary>
+        static void Cornice(FacadeMesh r, float length, float hc)
+        {
+            r.Box(-0.3f, length + 0.3f, hc - 0.9f, hc - 0.6f, 0f, 0.18f, Trim);
+            for (float x = 0.15f; x < length - 0.1f; x += 0.34f)
+                r.Box(x - 0.09f, x + 0.09f, hc - 0.6f, hc - 0.42f, 0f, 0.26f, Trim);
+            r.Box(-0.4f, length + 0.4f, hc - 0.42f, hc - 0.2f, 0f, 0.5f, Trim);
+            for (float x = 0.5f; x < length - 0.3f; x += 1.1f)
+                r.Box(x - 0.1f, x + 0.1f, hc - 0.42f, hc - 0.2f, 0.5f, 0.82f, Trim);
+            r.Box(-0.5f, length + 0.5f, hc - 0.2f, hc, 0f, 0.88f, Trim);
         }
 
         static void Roofs(PalaceSpec p, FacadeMesh f, float length, bool first, bool last)
@@ -258,7 +331,7 @@ namespace ThreeTimes.Past
                 float yk = hc + Mathf.Min(3.6f, (hr - hc) * 0.65f);
                 f.Quad(new Vector3(x0, hc, 0.6f), new Vector3(x1, hc, 0.6f), new Vector3(x1, yk, -1.1f), new Vector3(x0, yk, -1.1f), new Vector3(0, 0.4f, 1), Roof);
                 f.Quad(new Vector3(x0, yk, -1.1f), new Vector3(x1, yk, -1.1f), new Vector3(x1, hr, -7f), new Vector3(x0, hr, -7f), new Vector3(0, 1, 0.3f), Roof);
-                // Lucarne pe panta abruptă.
+                // Lucarne pe panta abruptă, cu ancadrament și fronton.
                 if (length > 6f)
                 {
                     int count = Mathf.Max(1, Mathf.RoundToInt(length / (p.BayWidth * 2)));
@@ -266,9 +339,12 @@ namespace ThreeTimes.Past
                     for (int i = 0; i < count; i++)
                     {
                         float cx = (i + 0.5f) * step;
-                        f.Box(cx - 0.75f, cx + 0.75f, hc + 0.4f, hc + 2.5f, -1.8f, 0.05f, Stone);
-                        f.Quad(new Vector3(cx - 0.45f, hc + 0.7f, 0.08f), new Vector3(cx + 0.45f, hc + 0.7f, 0.08f),
-                               new Vector3(cx + 0.45f, hc + 2.0f, 0.08f), new Vector3(cx - 0.45f, hc + 2.0f, 0.08f), Vector3.forward, Glass);
+                        f.Box(cx - 0.75f, cx + 0.75f, hc + 0.4f, hc + 2.5f, -1.8f, -0.1f, Stone);
+                        f.Quad(new Vector3(cx - 0.45f, hc + 0.7f, -0.14f), new Vector3(cx + 0.45f, hc + 0.7f, -0.14f),
+                               new Vector3(cx + 0.45f, hc + 2.0f, -0.14f), new Vector3(cx - 0.45f, hc + 2.0f, -0.14f), Vector3.forward, Glass);
+                        f.Box(cx - 0.75f, cx - 0.45f, hc + 0.4f, hc + 2.5f, -0.1f, 0.06f, Trim);
+                        f.Box(cx + 0.45f, cx + 0.75f, hc + 0.4f, hc + 2.5f, -0.1f, 0.06f, Trim);
+                        f.Box(cx - 0.45f, cx + 0.45f, hc + 2.0f, hc + 2.5f, -0.1f, 0.06f, Trim);
                         f.Pediment(cx - 0.95f, cx + 0.95f, hc + 2.5f, 0.7f, -1.8f, 0.1f, Trim);
                     }
                 }
@@ -280,36 +356,59 @@ namespace ThreeTimes.Past
             // Capetele acoperișului, la capetele conturului.
             if (first) f.Tri(new Vector3(x0, hc, 0.6f), new Vector3(x0, hr, -7f), new Vector3(x0, hc, -7f), Vector3.left, Roof);
             if (last) f.Tri(new Vector3(x1, hc, 0.6f), new Vector3(x1, hr, -7f), new Vector3(x1, hc, -7f), Vector3.right, Roof);
+
+            // Coșuri de zid pe acoperiș.
+            if (length > 9f)
+                for (float x = length * 0.22f; x < length; x += Mathf.Max(9f, length * 0.56f))
+                {
+                    float z = -4.2f;
+                    float yr = hc + (hr - hc) * (0.6f - z) / 7.6f;
+                    f.Box(x - 0.45f, x + 0.45f, yr - 0.5f, hr + 1.3f, z - 0.35f, z + 0.35f, Stone);
+                    f.Box(x - 0.55f, x + 0.55f, hr + 1.3f, hr + 1.5f, z - 0.45f, z + 0.45f, Trim);
+                    f.Box(x - 0.3f, x + 0.3f, hr + 1.5f, hr + 1.75f, z - 0.2f, z + 0.2f, Dark);
+                }
         }
 
-        static void ShopWindow(FacadeMesh f, float cx, float bw)
+        static void ShopWindow(FacadeMesh f, FacadeMesh r, List<Vector4> holes, float cx, float bw)
         {
             float half = bw / 2 - 0.45f;
+            holes.Add(new Vector4(cx - half - 0.14f, cx + half + 0.14f, 0.55f, 4.02f));
+            // În fundul golului: geamul și rama de lemn (margini, montant, traversă, soclu).
             f.Quad(new Vector3(cx - half, 0.55f, 0.06f), new Vector3(cx + half, 0.55f, 0.06f), new Vector3(cx + half, 3.9f, 0.06f),
                    new Vector3(cx - half, 3.9f, 0.06f), Vector3.forward, Glass);
-            // Rama de lemn: margini, montant, traversă.
             f.Box(cx - half - 0.14f, cx - half, 0.55f, 3.9f, 0f, 0.16f, Dark);
             f.Box(cx + half, cx + half + 0.14f, 0.55f, 3.9f, 0f, 0.16f, Dark);
             f.Box(cx - half - 0.14f, cx + half + 0.14f, 3.9f, 4.02f, 0f, 0.18f, Dark);
             f.Box(cx - 0.05f, cx + 0.05f, 0.55f, 3.9f, 0.06f, 0.14f, Dark);
             f.Box(cx - half, cx + half, 3.0f, 3.08f, 0.06f, 0.14f, Dark);
             f.Box(cx - half - 0.14f, cx + half + 0.14f, 0.45f, 0.62f, 0f, 0.2f, Dark);
+            f.Box(cx - half, cx + half, 3.75f, 3.9f, 0.06f, 0.065f, Dark, false);   // umbra glafului
+            // Pe fața zidului: buiandrug cu cheie.
+            r.Box(cx - half - 0.3f, cx + half + 0.3f, 4.02f, 4.1f, 0f, 0.12f, Trim);
+            r.Box(cx - 0.25f, cx + 0.25f, 3.85f, 4.35f, 0f, 0.2f, Ornament);
         }
 
-        static void Door(FacadeMesh f, float cx)
+        static void Door(FacadeMesh f, FacadeMesh r, List<Vector4> holes, float cx)
         {
+            holes.Add(new Vector4(cx - 0.95f, cx + 0.95f, 0f, 3.85f));
+            // Colțurile de deasupra arcului rămân zid; în gol: ușa cu geam și umbra glafului.
+            f.ArchRing(cx, 2.9f, 0.95f, 1.36f, 0f, Depth, 10, Rustic);
             f.ArchPanel(cx, 0.02f, 1.9f, 2.9f, 0.04f, 0.08f, 10, Glass);
-            f.ArchRing(cx, 2.9f, 0.95f, 1.2f, 0f, 0.2f, 10, Trim);
-            f.Box(cx - 1.2f, cx - 0.95f, 0f, 2.9f, 0f, 0.2f, Trim);
-            f.Box(cx + 0.95f, cx + 1.2f, 0f, 2.9f, 0f, 0.2f, Trim);
-            f.Box(cx - 0.3f, cx + 0.3f, 4.05f, 4.55f, 0f, 0.22f, Ornament);
+            f.Box(cx - 0.05f, cx + 0.05f, 0.02f, 2.9f, 0.08f, 0.13f, Dark);
+            f.Box(cx - 0.95f, cx + 0.95f, 2.85f, 2.95f, 0.08f, 0.13f, Dark);
+            f.Box(cx - 0.95f, cx - 0.8f, 0.02f, 2.9f, 0.08f, 0.085f, Dark, false);
+            // Pe fața zidului: arhivolta, pilaștrii și cheia de boltă.
+            r.ArchRing(cx, 2.9f, 0.95f, 1.2f, 0f, 0.2f, 10, Trim);
+            r.Box(cx - 1.2f, cx - 0.95f, 0f, 2.9f, 0f, 0.2f, Trim);
+            r.Box(cx + 0.95f, cx + 1.2f, 0f, 2.9f, 0f, 0.2f, Trim);
+            r.Box(cx - 0.3f, cx + 0.3f, 3.75f, 4.55f, 0f, 0.26f, Ornament);
         }
 
         static void Sign(DecorMesh d, float cx, float bw, int row)
         {
             float half = bw / 2 - 0.35f;
             float v0 = 1f - (row + 1f) / PalaceCatalog.SignRows, v1 = 1f - (float)row / PalaceCatalog.SignRows;
-            d.Quad(new Vector3(cx - half, 4.1f, 0.2f), new Vector3(cx + half, 4.1f, 0.2f), new Vector3(cx + half, 4.72f, 0.2f), new Vector3(cx - half, 4.72f, 0.2f),
+            d.Quad(new Vector3(cx - half, 4.15f, 0.22f), new Vector3(cx + half, 4.15f, 0.22f), new Vector3(cx + half, 4.77f, 0.22f), new Vector3(cx - half, 4.77f, 0.22f),
                    new Vector2(0, v0), new Vector2(1, v0), new Vector2(1, v1), new Vector2(0, v1), Vector3.forward, DecorMaterial.Sign);
         }
 
@@ -326,7 +425,7 @@ namespace ThreeTimes.Past
                    new Vector2(stripes, 0f), new Vector2(0, 0f), Vector3.forward, DecorMaterial.Awning, true);
         }
 
-        static void Windows(PalaceSpec p, FacadeMesh f, float cx, float y0, float floorH, int floor)
+        static void Windows(PalaceSpec p, FacadeMesh f, FacadeMesh r, List<Vector4> holes, float cx, float y0, float floorH, int floor, int bay)
         {
             float wh = floorH * 0.58f, wy = y0 + floorH * 0.2f;
             int count = Mathf.Max(1, p.WindowsPerBay);
@@ -335,34 +434,57 @@ namespace ThreeTimes.Past
             for (int k = 0; k < count; k++)
             {
                 float x0 = cx - total / 2 + k * (w + gap), x1 = x0 + w;
+                holes.Add(new Vector4(x0, x1, wy, wy + wh));
+                // În fundul golului: geamul, crucea ferestrei și umbra glafului (sus și într-o parte).
                 f.Quad(new Vector3(x0, wy, 0.05f), new Vector3(x1, wy, 0.05f), new Vector3(x1, wy + wh, 0.05f), new Vector3(x0, wy + wh, 0.05f), Vector3.forward, Glass);
-                // Rama și crucea ferestrei.
-                f.Box(x0 - 0.1f, x0, wy, wy + wh, 0f, 0.12f, Trim);
-                f.Box(x1, x1 + 0.1f, wy, wy + wh, 0f, 0.12f, Trim);
-                f.Box(x0 - 0.1f, x1 + 0.1f, wy + wh, wy + wh + 0.12f, 0f, 0.12f, Trim);
-                f.Box((x0 + x1) / 2 - 0.035f, (x0 + x1) / 2 + 0.035f, wy, wy + wh, 0.05f, 0.1f, Trim);
-                f.Box(x0, x1, wy + wh * 0.68f, wy + wh * 0.68f + 0.07f, 0.05f, 0.1f, Trim);
+                f.Box(x0, x1, wy + wh - 0.14f, wy + wh, 0.05f, 0.055f, Dark, false);
+                f.Box(x0, x0 + 0.1f, wy, wy + wh - 0.14f, 0.05f, 0.055f, Dark, false);
+                f.Box((x0 + x1) / 2 - 0.035f, (x0 + x1) / 2 + 0.035f, wy, wy + wh, 0.055f, 0.11f, Trim);
+                f.Box(x0, x1, wy + wh * 0.68f, wy + wh * 0.68f + 0.07f, 0.055f, 0.11f, Trim);
+                f.Box(x0, x1, wy, wy + 0.06f, 0.055f, 0.11f, Trim);
+                // Pe fața zidului: ancadramentul, cu „urechi” sus.
+                r.Box(x0 - 0.12f, x0, wy - 0.05f, wy + wh, 0f, 0.13f, Trim);
+                r.Box(x1, x1 + 0.12f, wy - 0.05f, wy + wh, 0f, 0.13f, Trim);
+                r.Box(x0 - 0.2f, x1 + 0.2f, wy + wh, wy + wh + 0.14f, 0f, 0.14f, Trim);
                 if (p.Shutters && count == 1)
                 {
-                    f.Box(x0 - 0.72f, x0 - 0.12f, wy, wy + wh, 0.02f, 0.07f, Dark);
-                    f.Box(x1 + 0.12f, x1 + 0.72f, wy, wy + wh, 0.02f, 0.07f, Dark);
+                    r.Box(x0 - 0.74f, x0 - 0.14f, wy, wy + wh, 0.02f, 0.08f, Dark);
+                    r.Box(x1 + 0.14f, x1 + 0.74f, wy, wy + wh, 0.02f, 0.08f, Dark);
                 }
             }
-            // Pervazul, iar la primul etaj o cornișă mică deasupra.
-            f.Box(cx - total / 2 - 0.22f, cx + total / 2 + 0.22f, wy - 0.16f, wy, 0f, 0.24f, Trim);
+            // Pervazul pe console.
+            r.Box(cx - total / 2 - 0.24f, cx + total / 2 + 0.24f, wy - 0.18f, wy - 0.02f, 0f, 0.26f, Trim);
+            r.Box(cx - total / 2 - 0.1f, cx - total / 2 + 0.08f, wy - 0.42f, wy - 0.18f, 0f, 0.2f, Trim);
+            r.Box(cx + total / 2 - 0.08f, cx + total / 2 + 0.1f, wy - 0.42f, wy - 0.18f, 0f, 0.2f, Trim);
             if (floor == 0)
             {
-                f.Box(cx - total / 2 - 0.3f, cx + total / 2 + 0.3f, wy + wh + 0.18f, wy + wh + 0.36f, 0f, 0.28f, Trim);
-                f.Box(cx - 0.45f, cx + 0.45f, wy + wh + 0.36f, wy + wh + 0.6f, 0f, 0.16f, Ornament);
+                // Etajul nobil: cornișă pe console și, alternant, fronton triunghiular sau cartuș.
+                r.Box(cx - total / 2 - 0.3f, cx - total / 2 - 0.12f, wy + wh - 0.5f, wy + wh + 0.2f, 0f, 0.24f, Trim);
+                r.Box(cx + total / 2 + 0.12f, cx + total / 2 + 0.3f, wy + wh - 0.5f, wy + wh + 0.2f, 0f, 0.24f, Trim);
+                r.Box(cx - total / 2 - 0.36f, cx + total / 2 + 0.36f, wy + wh + 0.2f, wy + wh + 0.38f, 0f, 0.32f, Trim);
+                if (bay % 2 == 0 && floorH > 3f)
+                    r.Pediment(cx - total / 2 - 0.36f, cx + total / 2 + 0.36f, wy + wh + 0.38f, 0.5f, 0f, 0.28f, Trim);
+                else
+                {
+                    r.Box(cx - 0.45f, cx + 0.45f, wy + wh + 0.38f, wy + wh + 0.62f, 0f, 0.18f, Ornament);
+                    r.Disc(cx, wy + wh + 0.62f, 0.22f, 0f, 0.22f, 10, Ornament);
+                }
             }
             // Panouri ornamentale sub ferestrele etajului al doilea.
-            if (floor == 1) f.Box(cx - total / 2, cx + total / 2, y0 + 0.12f, wy - 0.25f, 0f, 0.07f, Ornament);
+            if (floor == 1)
+            {
+                r.Box(cx - total / 2, cx + total / 2, y0 + 0.12f, wy - 0.45f, 0f, 0.07f, Ornament);
+                r.Box(cx - total / 2 + 0.12f, cx + total / 2 - 0.12f, y0 + 0.24f, wy - 0.57f, 0.07f, 0.1f, Ornament);
+            }
         }
 
         static void BayWindow(FacadeMesh f, float cx, float top, float floorH, int floors)
         {
             float half = 1.7f, depth = 0.9f, y0 = Ground + 0.35f, y1 = top - 0.25f;
             f.Box(cx - half - 0.2f, cx + half + 0.2f, Ground + 0.05f, y0, 0f, depth + 0.15f, Trim);
+            // Consolele de sub bovindou.
+            f.Box(cx - half + 0.1f, cx - half + 0.4f, Ground - 0.7f, Ground + 0.05f, 0f, depth, Trim);
+            f.Box(cx + half - 0.4f, cx + half - 0.1f, Ground - 0.7f, Ground + 0.05f, 0f, depth, Trim);
             f.Box(cx - half, cx + half, y0, y1, 0f, depth, Stone);
             f.Box(cx - half - 0.15f, cx + half + 0.15f, y1, y1 + 0.3f, 0f, depth + 0.2f, Trim);
             for (int j = 0; j < floors; j++)
@@ -375,6 +497,10 @@ namespace ThreeTimes.Past
                     float wx = cx + k * 1.08f;
                     f.Quad(new Vector3(wx - 0.42f, wy, depth + 0.04f), new Vector3(wx + 0.42f, wy, depth + 0.04f),
                            new Vector3(wx + 0.42f, wy + wh, depth + 0.04f), new Vector3(wx - 0.42f, wy + wh, depth + 0.04f), Vector3.forward, Glass);
+                    f.Box(wx - 0.5f, wx - 0.42f, wy, wy + wh, depth, depth + 0.12f, Trim);
+                    f.Box(wx + 0.42f, wx + 0.5f, wy, wy + wh, depth, depth + 0.12f, Trim);
+                    f.Box(wx - 0.5f, wx + 0.5f, wy + wh, wy + wh + 0.1f, depth, depth + 0.12f, Trim);
+                    f.Box(wx - 0.03f, wx + 0.03f, wy, wy + wh, depth + 0.04f, depth + 0.09f, Trim);
                 }
                 f.Box(cx - half, cx + half, fy - 0.08f, fy + 0.08f, depth, depth + 0.1f, Trim);
             }

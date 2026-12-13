@@ -4,19 +4,24 @@ using UnityEngine;
 namespace ThreeTimes.Past
 {
     /// <summary>
-    /// „Developarea” clădirilor din Trecut: pune _Reveal (0..1) pe toate materialele de sub un obiect, prin blocuri de
-    /// proprietăți (păstrează culorile puse deja pe fiecare material, de exemplu la palate). Shaderele ThreeTimes/PastLit
-    /// și ThreeTimes/SkyMask fac clădirea să apară din granulație; celelalte ignoră valoarea.
+    /// Construcția clădirilor din Trecut: pune _Reveal (0..1), colțul de unde începe și distanța pe toate materialele de
+    /// sub un obiect, prin blocuri de proprietăți (păstrează culorile puse deja, de exemplu la palate). ThreeTimes/PastLit
+    /// ridică clădirea cărămidă cu cărămidă din colț; SkyMask și pavajul apar treptat; celelalte ignoră valorile.
     /// </summary>
     public static class PastReveal
     {
         static readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
         static readonly List<Renderer> Renderers = new List<Renderer>();
         static readonly int RevealId = Shader.PropertyToID("_Reveal");
-        static readonly int HeightId = Shader.PropertyToID("_RevealHeight");
+        static readonly int OriginId = Shader.PropertyToID("_RevealOrigin");
+        static readonly int SpanId = Shader.PropertyToID("_RevealSpan");
 
-        /// <param name="height">Înălțimea clădirii în coordonatele obiectului (m), ca să se developeze de jos în sus; 0 = n-o schimba.</param>
-        public static void Apply(GameObject root, float reveal, float height = 0f)
+        /// <summary>Doar valoarea (de exemplu pentru „cerul pictat”).</summary>
+        public static void Apply(GameObject root, float reveal) => Apply(root, reveal, Vector3.zero, 0f);
+
+        /// <param name="origin">Colțul de unde începe construcția, în coordonatele obiectului (m).</param>
+        /// <param name="span">Cât de departe de colț ajunge (m); 0 = nu le schimba.</param>
+        public static void Apply(GameObject root, float reveal, Vector3 origin, float span)
         {
             if (root == null) return;
             root.GetComponentsInChildren(true, Renderers);
@@ -27,7 +32,30 @@ namespace ThreeTimes.Past
                 {
                     r.GetPropertyBlock(Block, i);
                     Block.SetFloat(RevealId, reveal);
-                    if (height > 0f) Block.SetFloat(HeightId, height);
+                    if (span > 0f)
+                    {
+                        Block.SetVector(OriginId, origin);
+                        Block.SetFloat(SpanId, span);
+                    }
+                    r.SetPropertyBlock(Block, i);
+                }
+            }
+            Renderers.Clear();
+        }
+
+        /// <summary>O valoare oarecare pe toate materialele de sub un obiect (prin blocuri de proprietăți).</summary>
+        public static void SetFloat(GameObject root, string property, float value)
+        {
+            if (root == null) return;
+            int id = Shader.PropertyToID(property);
+            root.GetComponentsInChildren(true, Renderers);
+            foreach (var r in Renderers)
+            {
+                int count = r.sharedMaterials.Length;
+                for (int i = 0; i < count; i++)
+                {
+                    r.GetPropertyBlock(Block, i);
+                    Block.SetFloat(id, value);
                     r.SetPropertyBlock(Block, i);
                 }
             }

@@ -1,7 +1,14 @@
-// Clădirile din Trecut (Opera din 1900, palatele, Catedrala): lumină simplă (soarele + lumina ambientală, un luciu
-// mic pentru țigla smălțuită) și „developarea”: cu _Reveal de la 0 la 1, clădirea apare din puncte de granulație care
-// se înmulțesc, întâi jos, apoi tot mai sus, cu o margine aurie acolo unde se formează, ca o fotografie veche care
-// apare pe hârtie. La _Reveal = 1 se vede întreagă.
+// Clădirile din Trecut (Opera din 1900, palatele, Catedrala).
+//
+// Aspectul: lumină de cer înnorat (mai mult lumină ambientală, soarele moale), umbre în adâncituri și sub fețele
+// orientate în jos, vechimea zidurilor (pete, dâre verticale de la ploaie, murdărie spre bază) și ferestre care
+// reflectă cerul, ca să nu pară o randare curată „lipită” peste cameră.
+//
+// Construcția (_Reveal de la 0 la 1): clădirea se ridică cărămidă cu cărămidă, pornind dintr-un colț
+// (_RevealOrigin, în coordonatele obiectului) și extinzându-se în arc pe toată clădirea (_RevealSpan, în metri).
+// Fiecare cărămidă apare întâi ca un contur auriu de mortar, apoi se umple, cu o strălucire care se stinge.
+//
+// Scrie 4 în stencil: „cerul pictat” (SkyMask) nu se desenează peste clădirile din Trecut.
 Shader "ThreeTimes/PastLit"
 {
     Properties
@@ -9,19 +16,26 @@ Shader "ThreeTimes/PastLit"
         _BaseColor ("Culoare", Color) = (1, 1, 1, 1)
         _BaseMap ("Textură", 2D) = "white" {}
         _Smoothness ("Luciu", Range(0, 1)) = 0.1
-        _Reveal ("Developare (0..1)", Range(0, 1)) = 1
-        _RevealHeight ("Înălțimea pentru developare (m, în obiect)", Float) = 30
-        _EdgeColor ("Marginea care se developează", Color) = (1, 0.82, 0.45, 1)
+        _Reflect ("Reflexia cerului (geamuri)", Range(0, 1)) = 0
+        _Weather ("Vechime (pete, dâre)", Range(0, 1)) = 1
+        _Reveal ("Construcție (0..1)", Range(0, 1)) = 1
+        _RevealOrigin ("Colțul de unde începe (obiect, m)", Vector) = (0, 0, 0, 0)
+        _RevealSpan ("Cât de departe ajunge (m)", Float) = 50
+        _EdgeColor ("Mortarul proaspăt", Color) = (1, 0.82, 0.45, 1)
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Fețe", Float) = 2
     }
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" }
+        Tags { "RenderType" = "Opaque" "Queue" = "Transparent-50" "RenderPipeline" = "UniversalPipeline" }
         Pass
         {
             Name "PastLit"
             Tags { "LightMode" = "UniversalForward" }
             Cull [_Cull]
+            // Se desenează DUPĂ „cerul pictat” (SkyMask, Transparent-60), deci peste el. Pe unele telefoane
+            // stencilul nu funcționa și cerul acoperea fațada (petele albe din testul din 6 dec).
+            ZWrite On
+            ZTest LEqual
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -35,8 +49,11 @@ Shader "ThreeTimes/PastLit"
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
                 half _Smoothness;
+                half _Reflect;
+                half _Weather;
                 float _Reveal;
-                float _RevealHeight;
+                float4 _RevealOrigin;
+                float _RevealSpan;
                 half4 _EdgeColor;
                 float _Cull;
             CBUFFER_END
@@ -48,7 +65,8 @@ Shader "ThreeTimes/PastLit"
                 float2 uv : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
-                float heightOS : TEXCOORD3;
+                float3 positionOS : TEXCOORD3;
+                float3 normalOS : TEXCOORD4;
             };
 
             Varyings vert (Attributes input)
@@ -59,7 +77,8 @@ Shader "ThreeTimes/PastLit"
                 o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                o.heightOS = input.positionOS.y;
+                o.positionOS = input.positionOS.xyz;
+                o.normalOS = input.normalOS;
                 return o;
             }
 
@@ -83,34 +102,101 @@ Shader "ThreeTimes/PastLit"
 
             half4 frag (Varyings i) : SV_Target
             {
-                half emission = 0;
+                float3 nOS = normalize(i.normalOS);
+                float3 pOS = i.positionOS;
+
+                // Când telefonul ajunge foarte aproape de zid (mergi pe trotuar lângă palat), zidul se destramă
+                // în puncte fine în loc să „intri” în clădire și să vezi pe dinăuntru.
+                float camDist = distance(_WorldSpaceCameraPos, i.positionWS);
+                if (camDist < 1.8)
+                {
+                    float2 px = floor(i.positionCS.xy);
+                    float dither = frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715))));
+                    clip(smoothstep(0.5, 1.8, camDist) - dither);
+                }
+
+                // Coordonatele „pe zid”: de-a lungul peretelui și pe verticală (pe fețele orizontale: x și z).
+                float3 tangent = float3(nOS.z, 0, -nOS.x);
+                bool wall = dot(tangent, tangent) > 0.09;
+                float u = wall ? dot(pOS, normalize(tangent)) : pOS.x;
+                float v = wall ? pOS.y : pOS.z;
+
+                // ---------------- construcția, cărămidă cu cărămidă
+                half glow = 0;
+                half mortar = 0;
                 if (_Reveal < 0.999)
                 {
-                    // Pete mari (forma developării) + granulație fină care pâlpâie ca filmul (18 cadre/s).
-                    float frame = floor(_Time.y * 18.0);
-                    float blot = Noise3(i.positionWS * 0.45);
-                    float grain = Hash3(floor(i.positionWS * 9.0) + frame);
-                    float h = saturate(i.heightOS / max(1.0, _RevealHeight));
-                    float v = blot * 0.45 + h * 0.4 + grain * 0.15;
-                    float t = _Reveal * 1.2 - 0.1;
-                    clip(t - v);
-                    emission = 1.0 - saturate((t - v) / 0.07);
+                    float row = floor(v / 0.3);
+                    float cu = u / 0.6 + fmod(abs(row), 2.0) * 0.5;
+                    float col = floor(cu);
+                    float2 f = float2(frac(cu), frac(v / 0.3));
+                    float3 id = float3(col, row, floor(dot(nOS, float3(3, 5, 7))));
+                    float jitter = Hash3(id + 17.0);
+                    // Când apare cărămida: după distanța de la colț, cu puțină neregularitate (nu un front perfect).
+                    float d = distance(pOS, _RevealOrigin.xyz) / max(1.0, _RevealSpan);
+                    // Frontul larg și neregulat din testul din 6 dec (varianta aleasă de Nicoleta, 9 dec).
+                    float appear = d * 0.88 + jitter * 0.12;
+                    float local = (_Reveal * 1.15 - appear) / 0.045;
+                    clip(local);
+                    float edgeM = min(min(f.x, 1.0 - f.x) * 0.6, min(f.y, 1.0 - f.y) * 0.3);
+                    bool outline = edgeM < 0.035;
+                    // Întâi doar conturul de mortar, apoi se umple.
+                    if (local < 0.45 && !outline) clip(-1);
+                    if (local < 1.0)
+                    {
+                        mortar = outline ? 1.0 - saturate(local) * 0.6 : 0;
+                        glow = 1.0 - saturate(local);
+                    }
                 }
 
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
+
+                // ---------------- vechimea zidurilor
+                if (_Weather > 0.01)
+                {
+                    float dirt = Noise3(i.positionWS * 0.35) * 0.16 + Noise3(i.positionWS * 2.3) * 0.06;
+                    float streak = Noise3(float3(u * 3.5, pOS.y * 0.18, 0.0)) ;
+                    streak = smoothstep(0.55, 0.95, streak) * 0.14;
+                    float grime = (1.0 - saturate(pOS.y / 5.0)) * 0.14;
+                    albedo *= 1.0 - (dirt + streak + grime) * _Weather;
+                    // Piatra nu e uniformă: fiecare bloc are altă nuanță (doar pe ziduri, foarte discret).
+                    float block = Hash3(floor(float3(u / 0.9, v / 0.45, dot(nOS, float3(3, 5, 7)))));
+                    albedo *= 1.0 + (block - 0.5) * 0.07 * _Weather;
+                }
+                // Umbra de contact de la baza zidului, unde clădirea atinge pavajul.
+                albedo *= lerp(0.8, 1.0, saturate(pOS.y / 1.1));
+
+                // ---------------- lumina: cer înnorat, umbre în adâncituri
                 float3 n = normalize(i.normalWS);
                 Light sun = GetMainLight();
                 half ndl = saturate(dot(n, sun.direction));
                 half3 ambient = SampleSH(n);
-                half3 color = albedo * (ambient + sun.color * ndl);
+                half ao = lerp(0.58, 1.0, saturate(n.y * 0.5 + 0.5));
+                // Lumina vine de undeva: fețele spre soare puțin mai calde și mai luminoase, cele din spate mai reci.
+                half3 warm = half3(1.06, 1.0, 0.9);
+                half3 color = albedo * (ambient * 1.05 + sun.color * warm * ndl * 0.6) * ao;
+
+                float3 view = normalize(GetWorldSpaceViewDir(i.positionWS));
                 if (_Smoothness > 0.01)
                 {
-                    float3 view = normalize(GetWorldSpaceViewDir(i.positionWS));
                     float3 hv = normalize(sun.direction + view);
                     half spec = pow(saturate(dot(n, hv)), lerp(8.0, 96.0, _Smoothness)) * _Smoothness;
-                    color += sun.color * spec * 0.6;
+                    color += sun.color * spec * 0.5;
                 }
-                color = lerp(color, _EdgeColor.rgb * 1.6, emission);
+                if (_Reflect > 0.01)
+                {
+                    // Geamurile reflectă cerul (mai mult privite din unghi).
+                    half fresnel = 0.25 + 0.75 * pow(1.0 - saturate(dot(n, view)), 3.0);
+                    half3 sky = SampleSH(reflect(-view, n)) * 1.2;
+                    color = lerp(color, sky, _Reflect * fresnel);
+                }
+
+                // Perspectiva aeriană: clădirile departe se pierd puțin în aerul pieței, ca cele reale din imaginea
+                // camerei (fără asta, o clădire de la 150 m e la fel de clară ca una de la 20 m și pare lipită).
+                half3 air = SampleSH(float3(0, 1, 0)) * 1.15;
+                color = lerp(color, air, saturate((camDist - 25.0) / 350.0) * 0.4);
+
+                color = lerp(color, _EdgeColor.rgb * 1.5, max(mortar, glow * 0.55));
                 return half4(color, 1);
             }
             ENDHLSL

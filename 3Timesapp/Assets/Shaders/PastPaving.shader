@@ -37,13 +37,14 @@ Shader "ThreeTimes/PastPaving"
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; };
 
             Varyings vert (Attributes input)
             {
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 o.uv = input.uv;
+                o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 return o;
             }
 
@@ -51,6 +52,9 @@ Shader "ThreeTimes/PastPaving"
             {
                 half3 stone = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(i.uv.x, i.uv.y * _VScale)).rgb;
                 half fade = smoothstep(0.0, 0.06, i.uv.y) * (1.0 - smoothstep(0.55, 1.0, i.uv.y));
+                // Sub picioarele tale rămâne pavajul real; pietrele vechi încep la câțiva metri (privit în jos, nu mai
+                // apare o rețea întinsă peste dalele de azi).
+                fade *= smoothstep(2.5, 6.0, distance(_WorldSpaceCameraPos, i.positionWS));
                 return half4(stone * _Tint.rgb, _Alpha * fade * _Reveal);
             }
             ENDHLSL
