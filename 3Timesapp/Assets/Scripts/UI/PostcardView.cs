@@ -27,6 +27,8 @@ namespace ThreeTimes.UI
         readonly Func<List<SavedTrace>> visibleTraces;
         readonly VisualElement root, overlay, card, photo, emotions, savedImage, screenList, grid;
         readonly Label word, place, date, emotionsLabel, listEmpty;
+        readonly VisualElement vintageHead;
+        readonly Label vintageGreeting, vintageTown, vintageYear;
         readonly Button deleteButton;
 
         Texture2D photoTexture, savedTexture;
@@ -59,6 +61,11 @@ namespace ThreeTimes.UI
             grid = root.Q("postcards-grid");
             listEmpty = root.Q<Label>("postcards-empty");
 
+            vintageHead = root.Q("postcard-vintage-head");
+            vintageGreeting = root.Q<Label>("postcard-vintage-greeting");
+            vintageTown = root.Q<Label>("postcard-vintage-town");
+            vintageYear = root.Q<Label>("postcard-vintage-year");
+
             root.Q<Button>("postcard-close").clicked += Close;
             root.Q<Button>("postcard-share").clicked += Share;
             root.Q<Button>("postcard-save").clicked += SaveToGallery;
@@ -72,11 +79,22 @@ namespace ThreeTimes.UI
         public void Create(string modeWord)
         {
             if (busy || IsOpen) return;
-            host.StartCoroutine(CreateRoutine(modeWord));
+            host.StartCoroutine(CreateRoutine(modeWord, null));
         }
 
-        IEnumerator CreateRoutine(string modeWord)
+        /// <summary>
+        /// „Fotografia în timp”: în Trecut, cartea poștală e una de epocă (hârtie veche, salutul vremii, ștampila cu anul,
+        /// poza cu filtrul de atunci: sepia, film color decolorat sau alb-negru). placeText: unde (ex. „Temesvár”).
+        /// </summary>
+        public void CreateVintage(int year, string placeText)
         {
+            if (busy || IsOpen) return;
+            host.StartCoroutine(CreateRoutine(year.ToString(), placeText));
+        }
+
+        IEnumerator CreateRoutine(string modeWord, string vintagePlace)
+        {
+            bool vintage = vintagePlace != null;
             busy = true;
 
             // 1. Poza: ascundem toată interfața un cadru, ca să rămână doar ce se vede prin cameră (cu urmele).
@@ -93,10 +111,28 @@ namespace ThreeTimes.UI
             photoTexture = shot;
             photo.style.backgroundImage = new StyleBackground(photoTexture);
             word.text = modeWord;
-            place.text = PlaceName();
             var now = DateTime.Now;
-            date.text = $"{now.Day} {Months[now.Month - 1]} {now.Year} · {now:HH:mm}";
-            FillEmotions();
+            card.EnableInClassList("postcard-card--vintage", vintage);
+            if (vintageHead != null) UIRouter.SetVisible(vintageHead, vintage);
+            if (vintage)
+            {
+                int year = int.TryParse(modeWord, out int y) ? y : 1900;
+                bool romanian = year >= 1919;
+                if (vintageGreeting != null)
+                    vintageGreeting.text = year == 1989 ? "Timișoara, decembrie 1989" : romanian ? "Salutări din Timișoara!" : "Üdvözlet Temesvárról!";
+                if (vintageTown != null) vintageTown.text = romanian ? "TIMIȘOARA" : "TEMESVÁR";
+                if (vintageYear != null) vintageYear.text = modeWord;
+                place.text = vintagePlace;
+                date.text = $"trimisă din {now.Year}, pe {now.Day} {Months[now.Month - 1]}";
+                emotions.Clear();
+                emotionsLabel.text = "";
+            }
+            else
+            {
+                place.text = PlaceName();
+                date.text = $"{now.Day} {Months[now.Month - 1]} {now.Year} · {now:HH:mm}";
+                FillEmotions();
+            }
 
             current = null;
             ShowCard(true);

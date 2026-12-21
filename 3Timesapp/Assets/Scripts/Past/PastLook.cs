@@ -81,14 +81,16 @@ namespace ThreeTimes.Past
 
         void Update()
         {
-            float target = past != null && past.Active ? 1f : 0f;
+            float target = (past != null && past.Active) || PastPlaces.Any ? 1f : 0f;
             weight = Mathf.MoveTowards(weight, target, Time.deltaTime / Mathf.Max(0.05f, fadeSeconds));
 
             if (volume != null) volume.weight = weight;
+            Blend1989();
             if (cameraData != null)
             {
                 bool on = weight > 0.001f;
-                cameraData.renderPostProcessing = on;
+                // Viitorul are tenta lui (FutureLook, alt Volume): post-procesarea rămâne pornită și pentru el.
+                cameraData.renderPostProcessing = on || ThreeTimes.UI.FutureLook.Weight > 0.001f;
                 // „Cerul pictat” copiază cerul real din imaginea camerei: în Trecut camera păstrează o copie a ei.
                 var colorOption = on ? CameraOverrideOption.On : CameraOverrideOption.UsePipelineSettings;
                 if (cameraData.requiresColorOption != colorOption) cameraData.requiresColorOption = colorOption;
@@ -102,18 +104,63 @@ namespace ThreeTimes.Past
 
         // Profilul din pasul 7 era prea întunecat pentru o zi înnorată (cerul ieșea maro-cenușiu): îl reglăm aici,
         // pe o copie (volume.profile), ca să nu schimbăm fișierul.
+        UnityEngine.Rendering.Universal.ColorAdjustments colorAdjustments;
+        UnityEngine.Rendering.Universal.FilmGrain filmGrain;
+        Color sepiaFilter = new Color(1f, 0.87f, 0.68f);
+        float lastBlend = -1f;
+
+        // 1989: nu mai e sepia, ci culorile reci și spălăcite ale unei înregistrări video de iarnă.
+        static readonly Color WinterFilter = new Color(0.9f, 0.96f, 1.06f);
+        const float WinterSaturation = -30f, WinterContrast = 10f, WinterGrain = 0.45f;
+
+        // Clădirea Electro (1976, film color decolorat) și MECIPT-1 (1961, aproape alb-negru): PastPlaces.
+        float placeWeight;
+        bool placeMecipt;
+
+        void Blend1989()
+        {
+            float k = Revolution1989.Weight;
+            bool placeOn = PastPlaces.Any && (past == null || !past.Active || PastPlaces.MeciptActive);
+            placeWeight = Mathf.MoveTowards(placeWeight, placeOn ? 1f : 0f, Time.deltaTime / Mathf.Max(0.05f, fadeSeconds));
+            if (placeOn) placeMecipt = PastPlaces.MeciptActive;
+            float key = k + placeWeight * 10f + (placeMecipt ? 100f : 0f);
+            if (Mathf.Abs(key - lastBlend) < 0.002f) return;
+            lastBlend = key;
+            var filter = Color.Lerp(sepiaFilter, WinterFilter, k);
+            float sat = Mathf.Lerp(saturation, WinterSaturation, k);
+            float con = Mathf.Lerp(contrast, WinterContrast, k);
+            float gr = Mathf.Lerp(grain, WinterGrain, k);
+            if (placeWeight > 0f)
+            {
+                var pf = placeMecipt ? new Color(0.95f, 0.97f, 1.0f) : new Color(1.0f, 0.93f, 0.81f);
+                filter = Color.Lerp(filter, pf, placeWeight);
+                sat = Mathf.Lerp(sat, placeMecipt ? -80f : -24f, placeWeight);
+                con = Mathf.Lerp(con, placeMecipt ? 14f : 6f, placeWeight);
+                gr = Mathf.Lerp(gr, placeMecipt ? 0.42f : 0.28f, placeWeight);
+            }
+            if (colorAdjustments != null)
+            {
+                colorAdjustments.colorFilter.Override(filter);
+                colorAdjustments.saturation.Override(sat);
+                colorAdjustments.contrast.Override(con);
+            }
+            if (filmGrain != null) filmGrain.intensity.Override(gr);
+        }
+
         void Tune()
         {
             var profile = volume.profile;
             if (profile == null) return;
             if (profile.TryGet(out UnityEngine.Rendering.Universal.ColorAdjustments color))
             {
+                colorAdjustments = color;
+                sepiaFilter = color.colorFilter.value;
                 color.postExposure.Override(exposure);
                 color.saturation.Override(saturation);
                 color.contrast.Override(contrast);
             }
             if (profile.TryGet(out UnityEngine.Rendering.Universal.Vignette v)) v.intensity.Override(vignette);
-            if (profile.TryGet(out UnityEngine.Rendering.Universal.FilmGrain g)) g.intensity.Override(grain);
+            if (profile.TryGet(out UnityEngine.Rendering.Universal.FilmGrain g)) { filmGrain = g; g.intensity.Override(grain); }
         }
     }
 }

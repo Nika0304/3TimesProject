@@ -71,11 +71,20 @@ public class CapsuleService {
         return repository.mine(me);
     }
 
+    static final double VISIT_METERS = 20;
+
     public List<CapsuleView> nearby(double lat, double lng, double radius, int limit, Viewer me) {
         checkCoordinates(lat, lng);
         double r = Math.max(1, Math.min(radius, maxRadius));
         int n = Math.max(1, Math.min(limit, maxLimit));
-        return repository.nearby(lat, lng, r, n, me);
+        var views = repository.nearby(lat, lng, r, n, me);
+        // Capsula care crește: cine e lângă o capsulă încă închisă (sub 20 m) contează ca vizitator, o dată pe zi.
+        if (me != null && me.device() != null) {
+            for (var v : views) {
+                if (!v.opened() && v.distanceMeters() <= VISIT_METERS) repository.recordVisit(UUID.fromString(v.id()), me.device());
+            }
+        }
+        return views;
     }
 
     /** Creează capsula cu prima ei urmă. Retrimiterea (același id) nu o dublează. */

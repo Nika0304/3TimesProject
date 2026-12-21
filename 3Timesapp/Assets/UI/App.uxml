@@ -121,6 +121,9 @@
             <ui:VisualElement name="sim-traces" class="fill hidden" picking-mode="Ignore" />
             <ui:VisualElement class="fade-top" picking-mode="Ignore" />
             <ui:VisualElement class="fade-bottom" picking-mode="Ignore" />
+            <!-- Prezent: aerul în culoarea emoției zilei (EmotionAir) -->
+            <ui:VisualElement name="present-air" class="fill present-air" picking-mode="Ignore" />
+            <ui:Label name="present-air-label" text="" class="present-air-label" picking-mode="Ignore" />
 
             <ui:VisualElement class="safe" picking-mode="Ignore">
                 <ui:VisualElement class="topbar" picking-mode="Ignore">
@@ -129,6 +132,14 @@
                         <ui:Label text="Times" class="logo__times" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:VisualElement class="row" picking-mode="Ignore">
+                        <!-- Trecut: alinierea clădirilor vechi peste cele reale (apare doar în Trecut) -->
+                        <ui:Button name="align-button" class="round-btn align-btn">
+                            <ui:VisualElement class="align-icon" picking-mode="Ignore">
+                                <ui:VisualElement class="align-icon__ring" picking-mode="Ignore" />
+                                <ui:VisualElement class="align-icon__h" picking-mode="Ignore" />
+                                <ui:VisualElement class="align-icon__v" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:Button>
                         <ui:Button name="camera-off" class="round-btn hidden">
                             <ui:VisualElement class="icon icon--camera-off" picking-mode="Ignore" />
                         </ui:Button>
@@ -165,7 +176,31 @@
                     </ui:Button>
                 </ui:VisualElement>
 
+                <!-- Pe traseu, prin cameră (RouteHud): oprirea următoare, săgeata spre drum, notița când ajungi -->
+                <ui:VisualElement name="route-hud" class="route-hud hidden">
+                    <ui:VisualElement name="route-hud-stop" class="route-hud__stop hidden">
+                        <ui:Label name="route-hud-stop-title" text="" class="route-hud__stop-title" />
+                        <ui:Label name="route-hud-stop-note" text="" class="body route-hud__stop-note" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row route-hud__head" picking-mode="Ignore">
+                        <ui:VisualElement name="route-hud-compass" class="route-hud__compass" picking-mode="Ignore" />
+                        <ui:VisualElement class="grow" picking-mode="Ignore">
+                            <ui:Label name="route-hud-title" text="" class="route-hud__title" picking-mode="Ignore" />
+                            <ui:Label name="route-hud-meta" text="" class="caption" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Button name="route-hud-close" text="×" class="route-hud__close" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row route-hud__actions">
+                        <ui:Button name="route-hud-map" text="Harta" class="pill-btn" />
+                        <ui:Button name="route-hud-guide" text="Ghid: oprit" class="pill-btn gap-left" />
+                        <ui:VisualElement class="grow" picking-mode="Ignore" />
+                        <ui:Button name="route-hud-onward" text="Mai departe" class="pill-btn" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
                 <ui:Label name="mode-hint" text="Atinge o urmă ca s-o deschizi." class="hint hidden" picking-mode="Ignore" />
+                <!-- Viitor: Orașul visat (DreamManager) -->
+                <ui:Button name="dream-add" text="+ Visează ceva aici" class="pill-btn dream-add hidden" />
 
                 <ui:VisualElement class="actions">
                     <ui:Button name="action-map" class="round-btn round-btn--big">
@@ -217,6 +252,30 @@
                         <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:Button>
+                <ui:Button name="menu-align" class="list-item">
+                    <ui:Label text="Aliniază clădirile din Trecut" class="list-item__text" picking-mode="Ignore" />
+                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="menu-suggest" class="list-item">
+                    <ui:Label text="Propune ceva pentru Trecut" class="list-item__text" picking-mode="Ignore" />
+                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="menu-mecipt" class="list-item">
+                    <ui:Label text="MECIPT-1 în sală (1961)" class="list-item__text" picking-mode="Ignore" />
+                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="menu-night" class="list-item">
+                    <ui:Label name="menu-night-text" text="Seara în Trecut: după ceas" class="list-item__text" picking-mode="Ignore" />
+                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="menu-routes" class="list-item">
+                    <ui:Label text="Trasee" class="list-item__text" picking-mode="Ignore" />
+                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="menu-contact" class="list-item">
+                    <ui:Label text="Ia legătura cu noi" class="list-item__text" picking-mode="Ignore" />
+                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                </ui:Button>
                 <ui:Button name="menu-about" class="list-item">
                     <ui:Label text="Despre, surse și confidențialitate" class="list-item__text" picking-mode="Ignore" />
                     <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
@@ -256,9 +315,13 @@
                     <ui:Label text="Despre 3Times" class="display display--small" />
                     <ui:Label text="Aplicație de realitate augmentată care arată povestea locurilor: trecut, prezent și viitor. Prima versiune acoperă Piața Victoriei din Timișoara, de la Operă până la Catedrală." class="body section" />
                     <ui:Label text="Surse și licențe" class="title" />
-                    <ui:Label text="Sursa și licența fiecărei fotografii și înregistrări istorice vor apărea aici, odată cu conținutul." class="body section" />
+                    <ui:Label text="Nu folosim fotografii sau înregistrări de arhivă: drepturile lor aparțin autorilor. Tot ce vezi și auzi în Trecut e reconstituit în aplicație." class="body section" />
                     <ui:Label text="Trecutul: clădirile din 1900–1946 sunt reconstituiri aproximative făcute în aplicație, după fotografii de epocă și forma de azi a clădirilor. Pozițiile și formele vin din OpenStreetMap. Firmele de pe prăvălii sunt ilustrative: tipuri de magazine obișnuite atunci." class="body section" />
-                    <ui:Label text="Sunetele din Trecut (proiectorul, piața, clopotele) sunt generate în aplicație, nu sunt înregistrări de epocă." class="body section" />
+                    <ui:Label text="Opera din 1900 e refăcută după o carte poștală din 1914 (Biblioteca Națională a Ungariei, prin Hungaricana), folosită doar ca referință pentru proporții și detalii." class="body section" />
+                    <ui:Label text="Decembrie 1989: mulțimea, steagurile și lumânările sunt reconstituiri simbolice, fără chipuri sau persoane reale. Faptele din notițe și din ghid vin din articole publicate de Europa Liberă, Digi24, Pro TV, TVR, Mediafax, Adevărul și Evenimentul Zilei." class="body section" />
+                    <ui:Label text="Ghidul vocal: povești scrise din surse publice (Wikipedia, Heritage of Timișoara și presa de mai sus), citite de vocea „Sulafat”, generată cu Gemini TTS (Google). O poveste fără înregistrare e citită de vocea telefonului." class="body section" />
+                    <ui:Label text="Politehnica: clădirea Electro (1976) e o reconstituire după conturul din OpenStreetMap și o fațadă tipică anilor '70. MECIPT-1 (1961) e modelat după descrierile Muzeului UPT și ale arhivei UPT, nu e o copie fidelă. Datele vin de la UPT (cronologie, muzeu, arhivă) și din presă (Adevărul, Tion)." class="body section" />
+                    <ui:Label text="Sunetele din Trecut (proiectorul, piața, copitele, clopotele, mulțimea, sirena din 1989, zumzetul lui MECIPT-1) sunt generate în aplicație, nu sunt înregistrări de epocă." class="body section" />
                     <ui:Label text="Harta și formele clădirilor: © OpenStreetMap contributors (openstreetmap.org/copyright, ODbL), © CARTO." class="caption section" />
                     <ui:Label text="Fonturi: Fraunces și Figtree (SIL Open Font License); literele firmelor din Trecut: DejaVu Serif (licență liberă)." class="caption section" />
                     <ui:Label text="Confidențialitate" class="title" />
@@ -285,6 +348,41 @@
                 <ui:ScrollView class="grow">
                     <ui:Label name="notifications-empty" text="Nu ai notificări." class="caption notifications-empty hidden" />
                     <ui:VisualElement name="notifications-list" />
+                </ui:ScrollView>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Ia legătura cu noi: un mesaj către echipă (ContactView), văzut în admin la „Mesaje” -->
+        <ui:VisualElement name="screen-contact" class="screen screen--paper hidden">
+            <ui:VisualElement class="safe">
+                <ui:VisualElement class="topbar">
+                    <ui:Button name="contact-back" class="round-btn">
+                        <ui:VisualElement class="icon icon--back" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Label text="Ia legătura cu noi" class="title" />
+                    <ui:VisualElement class="topbar-spacer" />
+                </ui:VisualElement>
+                <ui:ScrollView class="grow">
+                    <ui:VisualElement name="contact-form">
+                        <ui:Label text="Scrie-ne" class="display display--small contact-title" />
+                        <ui:Label text="O problemă, o idee sau orice altceva. Mesajul ajunge doar la echipa 3Times." class="caption contact-intro" />
+                        <ui:VisualElement class="segments">
+                            <ui:Button name="contact-reason-problem" text="O problemă" class="seg seg--active" />
+                            <ui:Button name="contact-reason-idea" text="O idee" class="seg" />
+                            <ui:Button name="contact-reason-other" text="Altceva" class="seg" />
+                        </ui:VisualElement>
+                        <ui:Label text="Mesajul" class="field-label" />
+                        <ui:TextField name="contact-text" multiline="true" max-length="2000" class="trace-input contact-input" />
+                        <ui:Label text="Emailul tău, dacă vrei răspuns (opțional)" class="field-label" />
+                        <ui:TextField name="contact-email" placeholder-text="nume@exemplu.ro" class="server-input" />
+                        <ui:Button name="contact-send" text="Trimite" class="btn btn--primary contact-send" />
+                        <ui:Label name="contact-status" text="" class="caption contact-status" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="contact-done" class="contact-done hidden">
+                        <ui:Label text="Mulțumim!" class="display display--small" />
+                        <ui:Label text="Am primit mesajul. Dacă ne-ai lăsat un email, îți răspundem acolo." class="caption contact-done__text" />
+                        <ui:Button name="contact-again" text="Încă un mesaj" class="btn btn--secondary contact-again" />
+                    </ui:VisualElement>
                 </ui:ScrollView>
             </ui:VisualElement>
         </ui:VisualElement>
@@ -393,7 +491,12 @@
         <ui:VisualElement name="screen-map" class="screen screen--paper hidden">
             <ui:VisualElement name="map-view" class="fill map-view">
                 <ui:VisualElement name="map-tiles" class="fill" picking-mode="Ignore" />
+                <ui:VisualElement name="map-mood" class="fill hidden" picking-mode="Ignore" />
+                <!-- Orașul visat: cele mai dorite schimbări (MapDreams) -->
+                <ui:VisualElement name="map-dreams" class="fill hidden" picking-mode="Ignore" />
                 <ui:VisualElement name="map-markers" class="fill" picking-mode="Ignore" />
+                <ui:VisualElement name="map-route" class="fill hidden" picking-mode="Ignore" />
+                <ui:VisualElement name="map-route-stops" class="fill hidden" picking-mode="Ignore" />
                 <ui:VisualElement name="map-me" class="map-me hidden" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement class="fill safe" picking-mode="Ignore">
@@ -402,11 +505,13 @@
                         <ui:VisualElement class="icon icon--back" picking-mode="Ignore" />
                     </ui:Button>
                     <ui:Label name="map-status" text="" class="map-status" picking-mode="Ignore" />
-                    <ui:VisualElement class="topbar-spacer" picking-mode="Ignore" />
+                    <ui:Button name="map-routes" text="Trasee" class="pill-btn map-routes-btn" />
                 </ui:VisualElement>
                 <!-- „Harta mea”: doar urmele contului tău (doar cu cont) -->
                 <ui:VisualElement class="segments map-tabs">
                     <ui:Button name="map-tab-all" text="Urme" class="seg seg--active" />
+                    <ui:Button name="map-tab-mood" text="Emoții" class="seg" />
+                    <ui:Button name="map-tab-dreams" text="Visat" class="seg" />
                     <ui:Button name="map-tab-mine" text="Harta mea" class="seg" />
                 </ui:VisualElement>
                 <ui:VisualElement class="grow" picking-mode="Ignore" />
@@ -418,6 +523,49 @@
                     </ui:Button>
                 </ui:VisualElement>
                 <ui:Label text="© OpenStreetMap contributors, © CARTO" class="map-attribution" picking-mode="Ignore" />
+                <!-- Harta emoțiilor: cele mai dese emoții și banda timpului (MapMood) -->
+                <ui:VisualElement name="map-dreams-panel" class="map-card map-dreams hidden">
+                    <ui:Label name="map-dreams-title" text="Cele mai dorite schimbări" class="route-map__title" />
+                    <ui:Label name="map-dreams-body" text="" class="body map-dreams__body" />
+                </ui:VisualElement>
+                <ui:VisualElement name="map-mood-panel" class="map-card map-mood hidden">
+                    <ui:Label text="Cum s-a simțit orașul" class="title" />
+                    <ui:Label name="map-mood-range" text="" class="caption" />
+                    <ui:VisualElement name="map-mood-legend" class="row map-mood__legend" />
+                    <ui:VisualElement class="row map-mood__timeline">
+                        <ui:Button name="map-mood-play" text="▶" class="round-btn map-mood__play" />
+                        <ui:VisualElement name="map-mood-track" class="grow map-mood__track">
+                            <ui:VisualElement class="map-mood__rail" picking-mode="Ignore" />
+                            <ui:VisualElement name="map-mood-fill" class="map-mood__fill" picking-mode="Ignore" />
+                            <ui:VisualElement name="map-mood-knob" class="map-mood__knob" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Label name="map-mood-day" text="toată luna" class="caption map-mood__day" />
+                </ui:VisualElement>
+                <!-- Un traseu ghidat (RouteGuide) -->
+                <ui:VisualElement name="map-route-card" class="map-card route-card-map hidden">
+                    <ui:VisualElement name="map-route-intro">
+                        <ui:Label name="map-route-title" text="" class="route-map__title" />
+                        <ui:Label name="map-route-meta" text="" class="caption" />
+                        <ui:Label name="map-route-next" text="" class="body route-map__next" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="map-route-stop" class="route-map__stop hidden">
+                        <ui:VisualElement class="row route-map__stop-head">
+                            <ui:Label name="map-route-stop-title" text="" class="route-map__stop-title grow" />
+                            <ui:Label name="map-route-stop-year" text="" class="route-map__stop-year" />
+                        </ui:VisualElement>
+                        <ui:Label name="map-route-stop-note" text="" class="body route-map__stop-note" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row route-map__actions">
+                        <ui:Button name="map-route-start" text="Pornește traseul" class="btn btn--primary grow" />
+                        <ui:Button name="map-route-onward" text="Mai departe" class="pill-btn gap-left hidden" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row route-map__actions route-map__actions--small">
+                        <ui:Button name="map-route-listen" text="Ghid: oprit" class="pill-btn" />
+                        <ui:Button name="map-route-replay" text="Revezi drumul" class="pill-btn gap-left" />
+                        <ui:Button name="map-route-camera" text="Prin cameră" class="pill-btn gap-left hidden" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
                 <!-- Mai multe urme în același loc: le arătăm mari, într-o fereastră; atingerea uneia o deschide în card -->
                 <ui:VisualElement name="map-group" class="map-card map-group hidden">
                     <ui:VisualElement class="row">
@@ -454,6 +602,23 @@
                     </ui:VisualElement>
                     <ui:Button name="map-card-open" text="Deschide" class="btn btn--primary map-card__open hidden" />
                 </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Traseele ghidate (RoutesView) -->
+        <ui:VisualElement name="screen-routes" class="screen screen--paper hidden">
+            <ui:VisualElement class="safe">
+                <ui:VisualElement class="topbar">
+                    <ui:Button name="routes-back" class="round-btn">
+                        <ui:VisualElement class="icon icon--back" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Label text="Trasee" class="title" />
+                    <ui:VisualElement class="topbar-spacer" />
+                </ui:VisualElement>
+                <ui:ScrollView class="grow">
+                    <ui:Label text="Plimbări prin Timișoara, cu povești la fiecare oprire." class="caption routes-intro" />
+                    <ui:VisualElement name="routes-list" />
+                </ui:ScrollView>
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -629,6 +794,43 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
+        <!-- Orașul visat: o idee nouă sau una atinsă în AR (DreamManager) -->
+        <ui:VisualElement name="dream-overlay" class="fill hidden">
+            <ui:Button name="dream-dim" class="sheet-dim sheet-dim--hidden" />
+            <ui:VisualElement name="dream-card" class="detail-card detail-card--closed">
+                <ui:VisualElement name="dream-new">
+                    <ui:Label text="Orașul visat" class="caption dream-eyebrow" />
+                    <ui:Label text="Ce ți-ai dori aici?" class="detail-emotion" />
+                    <ui:VisualElement name="dream-kinds" class="dream-kinds" />
+                    <ui:VisualElement name="dream-buildings" class="dream-kinds dream-buildings hidden" />
+                    <ui:Label name="dream-hint" text="" class="caption dream-hint hidden" />
+                    <ui:TextField name="dream-text" multiline="true" max-length="140" class="trace-input dream-input" />
+                    <ui:Label name="dream-status" text="" class="caption" />
+                    <ui:VisualElement class="row detail-actions">
+                        <ui:Button name="dream-place" text="Pune ideea aici" class="btn btn--primary grow" />
+                        <ui:Button name="dream-cancel" text="Renunță" class="btn btn--dark grow gap-left" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="dream-view" class="hidden">
+                    <ui:Label text="Orașul visat" class="caption dream-eyebrow" />
+                    <ui:Label name="dream-view-kind" text="" class="detail-emotion" />
+                    <ui:Label name="dream-view-text" text="" class="detail-text" />
+                    <ui:Label name="dream-view-votes" text="" class="caption" />
+                    <ui:VisualElement name="dream-nav" class="row dream-nav hidden">
+                        <ui:Button name="dream-prev" text="‹" class="round-btn dream-nav__btn" />
+                        <ui:Label name="dream-index" text="" class="caption grow dream-nav__index" />
+                        <ui:Button name="dream-next" text="›" class="round-btn dream-nav__btn" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row detail-actions">
+                        <ui:Button name="dream-vote" text="Îmi doresc și eu" class="btn btn--primary grow" />
+                        <ui:Button name="dream-close" text="Închide" class="btn btn--dark grow gap-left" />
+                    </ui:VisualElement>
+                    <ui:Button name="dream-report" text="Raportează" class="btn btn--ghost" />
+                    <ui:Button name="dream-delete" text="Șterge ideea" class="btn btn--ghost hidden" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
         <!-- Ecranul unei capsule (cât se umple sau până la data deschiderii) -->
         <ui:VisualElement name="capsule-overlay" class="fill hidden">
             <ui:Button name="capsule-dim" class="sheet-dim sheet-dim--hidden" />
@@ -638,6 +840,9 @@
                     <ui:Label name="capsule-card-title" text="Capsulă a timpului" class="detail-emotion capsule-card-title" />
                 </ui:VisualElement>
                 <ui:Label name="capsule-card-count" text="" class="detail-text" />
+                <!-- Numărătoarea inversă (doar aici, nu în AR: cu multe capsule ar încărca ecranul) -->
+                <ui:Label name="capsule-card-countdown" text="" class="capsule-countdown hidden" />
+                <ui:Label name="capsule-card-growth" text="" class="caption capsule-growth hidden" />
                 <ui:Label name="capsule-card-text" text="" class="caption" />
                 <ui:Button name="capsule-card-add" text="Pune o urmă în capsulă" class="btn btn--primary capsule-card-btn" />
                 <ui:VisualElement class="row detail-actions">
@@ -693,6 +898,13 @@
                 </ui:VisualElement>
                 <ui:VisualElement class="grow center" picking-mode="Ignore">
                     <ui:VisualElement name="postcard-card" class="postcard-card">
+                        <ui:VisualElement name="postcard-vintage-head" class="row postcard-vhead hidden">
+                            <ui:Label name="postcard-vintage-greeting" text="Üdvözlet Temesvárról!" class="postcard-vhead__greeting" />
+                            <ui:VisualElement class="postcard-vhead__stamp">
+                                <ui:Label name="postcard-vintage-town" text="TEMESVÁR" class="postcard-vhead__town" />
+                                <ui:Label name="postcard-vintage-year" text="1900" class="postcard-vhead__year" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
                         <ui:VisualElement name="postcard-photo" class="postcard-photo" />
                         <ui:VisualElement class="row postcard-caption">
                             <ui:VisualElement class="grow">
@@ -749,6 +961,43 @@
             <ui:Label name="past-note-title" text="" class="past-note__title" picking-mode="Ignore" />
             <ui:VisualElement class="past-note__rule" picking-mode="Ignore" />
             <ui:Label name="past-note-text" text="" class="past-note__text" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Trecut: alinierea pe loc (PastAlign) -->
+        <ui:VisualElement name="align-panel" class="align-panel hidden">
+            <ui:Label name="align-title" text="Aliniezi: Opera" class="align-panel__title" />
+            <ui:Label text="Trage cu un deget ca să muți clădirea peste cea reală. Cu două degete o rotești." class="align-panel__hint" />
+            <ui:VisualElement class="row align-panel__row">
+                <ui:Button name="align-down" text="Jos" class="pill-btn" />
+                <ui:Button name="align-up" text="Sus" class="pill-btn gap-left" />
+                <ui:Button name="align-next" text="Altă clădire" class="pill-btn gap-left" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row align-panel__row">
+                <ui:Button name="align-reset" text="De la zero" class="pill-btn" />
+                <ui:Button name="align-done" text="Gata" class="pill-btn pill-btn--done gap-left grow" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Trecut: MECIPT-1 așezat într-o sală (Mecipt1961) -->
+        <ui:VisualElement name="mecipt-panel" class="align-panel hidden">
+            <ui:Label text="MECIPT-1, 1961" class="align-panel__title" />
+            <ui:Label name="mecipt-hint" text="" class="align-panel__hint" />
+            <ui:VisualElement class="row align-panel__row">
+                <ui:Button name="mecipt-move" text="Mută" class="pill-btn" />
+                <ui:Button name="mecipt-close" text="Închide" class="pill-btn pill-btn--done gap-left grow" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Trecut: sugestiile utilizatorilor (PastSuggest), văzute de echipă în admin -->
+        <ui:VisualElement name="suggest-panel" class="align-panel suggest-panel hidden">
+            <ui:Label text="Propune ceva pentru Trecut" class="align-panel__title" />
+            <ui:Label name="suggest-place" text="" class="align-panel__hint" />
+            <ui:TextField name="suggest-text" multiline="true" max-length="1000" placeholder-text="O poveste, o greșeală observată, o clădire care lipsește…" class="trace-input suggest-input" />
+            <ui:Label text="Sugestia ajunge doar la echipa 3Times, nu e publică." class="align-panel__hint suggest-note" />
+            <ui:VisualElement class="row align-panel__row">
+                <ui:Button name="suggest-cancel" text="Renunță" class="pill-btn" />
+                <ui:Button name="suggest-send" text="Trimite" class="pill-btn pill-btn--done gap-left grow" />
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- Mesaj scurt (toast) -->

@@ -1580,3 +1580,403 @@
 .map-marker--capsule > .map-marker__shape { width: 34px; height: 34px; }
 .map-marker--year { width: 46px; height: 46px; }
 .map-marker--year > .map-marker__shape { width: 46px; height: 46px; }
+
+/* 1989: o foaie de hârtie de ziar, bătută la mașină, cu ștampila roșie a orașului (nu o carte poștală). */
+.past-note--1989 {
+    background-color: #ECE9E0;
+    background-image: none;
+    border-color: #8C8A84;
+    rotate: 0.8deg;
+}
+.past-note--1989 .past-note__greeting { color: #4A4844; -unity-font-style: normal; }
+.past-note--1989 .past-note__title { color: #1F1E1C; }
+.past-note--1989 .past-note__text { color: #2A2927; }
+.past-note--1989 .past-note__rule { border-color: rgba(31, 30, 28, 0.35); }
+.past-note--1989 .past-note__stamp { border-color: rgba(178, 34, 34, 0.75); rotate: -8deg; }
+.past-note--1989 .past-note__stamp-town { color: rgba(178, 34, 34, 0.9); }
+.past-note--1989 .past-note__stamp-year { color: rgba(178, 34, 34, 0.95); }
+
+/* ---------- Trecut: alinierea pe loc ---------- */
+
+/* Butonul cu țintă din bara de sus: doar în Trecut. */
+.align-btn { display: none; margin-right: 10px; }
+.past-era .align-btn { display: flex; }
+.align-icon { width: 20px; height: 20px; align-items: center; justify-content: center; }
+.align-icon__ring {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
+    border-radius: 7px;
+    border-color: var(--ink);
+}
+.align-icon__h { position: absolute; width: 20px; height: 2px; background-color: var(--ink); }
+.align-icon__v { position: absolute; width: 2px; height: 20px; background-color: var(--ink); }
+.past-era .align-icon__ring { border-color: #3B2A1A; }
+.past-era .align-icon__h,
+.past-era .align-icon__v { background-color: #3B2A1A; }
+
+.align-panel {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 24px;
+    padding: 16px 16px 14px 16px;
+    background-color: rgba(237, 226, 201, 0.96);
+    border-width: 1px;
+    border-color: #9C7B52;
+    border-radius: 18px;
+}
+.align-panel__title {
+    -unity-font: url("Fonts/Fraunces-Medium.ttf");
+    -unity-font-definition: initial;
+    font-size: 20px;
+    color: #3B2A1A;
+    margin: 0 0 4px 0;
+    padding: 0;
+    white-space: normal;
+}
+.align-panel__hint {
+    font-size: 13px;
+    color: #6B5640;
+    white-space: normal;
+    margin: 0 0 12px 0;
+    padding: 0;
+}
+.align-panel__row { margin-top: 8px; }
+.pill-btn--done,
+.pill-btn--done:hover {
+    background-color: #7A5232;
+    border-color: #7A5232;
+    color: #F6EBD6;
+}
+.pill-btn--done:active { background-color: #5A3C20; }
+
+/* Sugestii pentru Trecut: sus, ca tastatura să nu acopere panoul */
+.suggest-panel {
+    top: 96px;
+    bottom: auto;
+}
+.suggest-input { height: 120px; }
+.suggest-note { margin: 8px 0 0 0; }
+
+/* „Fotografia în timp”: în Trecut, cartea poștală e de epocă (hârtie veche, salutul vremii, ștampila cu anul).
+   Fără rotiri: cartea se salvează exact cum e pe ecran, ca dreptunghi. */
+.postcard-card--vintage {
+    background-color: #EDE2C9;
+    background-image: url("Images/past-paper.png");
+    -unity-background-scale-mode: scale-and-crop;
+    border-width: 1px;
+    border-color: #9C7B52;
+    border-radius: 2px;
+    padding: 12px 14px 14px 14px;
+}
+.postcard-card--vintage .postcard-photo {
+    border-width: 6px;
+    border-color: #F4ECDA;
+    border-radius: 1px;
+    background-color: #CDBF9F;
+}
+.postcard-card--vintage .postcard-word { color: #3B2A1A; }
+.postcard-card--vintage .postcard-meta { color: #6B5238; -unity-font: url("Fonts/Fraunces-Italic.ttf"); -unity-font-definition: initial; font-size: 13px; }
+.postcard-card--vintage .postcard-emotions,
+.postcard-card--vintage .postcard-count { display: none; }
+.postcard-card--vintage .postcard-logo .logo__three,
+.postcard-card--vintage .postcard-logo .logo__times { color: #7A5A38; }
+.postcard-vhead { justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+.postcard-vhead__greeting {
+    -unity-font: url("Fonts/Fraunces-Italic.ttf");
+    -unity-font-definition: initial;
+    font-size: 20px;
+    color: #7A5A38;
+    margin: 6px 0 0 2px;
+    padding: 0;
+}
+.postcard-vhead__stamp {
+    width: 64px;
+    height: 64px;
+    border-width: 2px;
+    border-radius: 32px;
+    border-color: rgba(128, 44, 30, 0.72);
+    align-items: center;
+    justify-content: center;
+    margin: -2px 0 0 8px;
+}
+.postcard-vhead__town { font-size: 8px; letter-spacing: 1px; color: rgba(128, 44, 30, 0.85); margin: 0; padding: 0; }
+.postcard-vhead__year {
+    -unity-font: url("Fonts/Fraunces-Medium.ttf");
+    -unity-font-definition: initial;
+    font-size: 19px;
+    color: rgba(128, 44, 30, 0.9);
+    margin: -2px 0 0 0;
+    padding: 0;
+}
+
+/* ---------- Ia legătura cu noi ---------- */
+.contact-title { margin-top: 12px; }
+.contact-intro { margin: 2px 0 4px 0; white-space: normal; }
+.contact-input { height: 150px; }
+.contact-send { margin-top: 24px; }
+.contact-status { margin-top: 10px; white-space: normal; -unity-text-align: middle-center; }
+.contact-done { margin-top: 56px; align-items: center; }
+.contact-done__text { margin: 8px 24px 24px 24px; white-space: normal; -unity-text-align: middle-center; }
+.contact-again { width: 200px; }
+
+/* ---------- Harta emoțiilor ---------- */
+.map-mood__glow { position: absolute; -unity-background-scale-mode: stretch-to-fill; }
+.map-mood { padding-bottom: 12px; }
+.map-mood__legend { margin: 8px 0 4px 0; flex-wrap: wrap; }
+.map-mood__item { flex-direction: row; align-items: center; margin: 0 14px 4px 0; }
+.map-mood__dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 6px; }
+.map-mood__name { font-size: 14px; color: var(--ink); margin: 0; padding: 0; }
+.map-mood__timeline { align-items: center; margin-top: 6px; }
+.map-mood__play { width: 40px; height: 40px; font-size: 14px; }
+.map-mood__track { height: 40px; margin-left: 12px; justify-content: center; }
+.map-mood__rail { position: absolute; left: 0; right: 0; top: 19px; height: 2px; background-color: var(--line); border-radius: 1px; }
+.map-mood__fill { position: absolute; left: 0; top: 19px; height: 2px; background-color: var(--ink); border-radius: 1px; }
+.map-mood__knob { position: absolute; top: 13px; width: 14px; height: 14px; margin-left: -7px; border-radius: 7px; background-color: var(--surface); border-width: 2px; border-color: var(--ink); }
+.map-mood__day { -unity-text-align: middle-right; margin-top: 2px; }
+
+/* ---------- Traseele ---------- */
+.map-routes-btn { height: 36px; margin-left: auto; }
+.routes-intro { margin: 4px 0 14px 0; white-space: normal; }
+.route-card,
+.route-card:hover,
+.route-card:active {
+    flex-direction: column;
+    margin: 0 0 16px 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 22px;
+    background-color: var(--surface);
+    overflow: hidden;
+    -unity-text-align: upper-left;
+}
+.route-card:active { opacity: 0.9; }
+.route-card__shape { height: 150px; background-color: var(--peach-soft); }
+.route-card__body { padding: 14px 18px 16px 18px; }
+.route-card__title {
+    -unity-font: url("Fonts/Fraunces-Medium.ttf");
+    -unity-font-definition: initial;
+    font-size: 24px;
+    color: var(--ink);
+    margin: 0;
+    padding: 0;
+}
+.route-card__subtitle { font-size: 14px; color: var(--muted); white-space: normal; margin: 4px 0 10px 0; padding: 0; }
+.route-card__meta { font-size: 13px; color: var(--ink); -unity-font: url("Fonts/Figtree-SemiBold.ttf"); -unity-font-definition: initial; margin: 0; padding: 0; }
+.route-card__years { font-size: 12px; margin: 4px 0 0 0; padding: 0; }
+
+.route-stop {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    border-width: 2px;
+    border-color: #FFFFFF;
+    color: #FFFFFF;
+    font-size: 12px;
+    -unity-font: url("Fonts/Figtree-ExtraBold.ttf");
+    -unity-font-definition: initial;
+    -unity-text-align: middle-center;
+    padding: 0;
+    margin: 0;
+}
+.route-stop--done { opacity: 0.55; }
+.route-card-map { border-top-width: 4px; }
+.route-map__title {
+    -unity-font: url("Fonts/Fraunces-Medium.ttf");
+    -unity-font-definition: initial;
+    font-size: 22px;
+    color: var(--ink);
+    margin: 0;
+    padding: 0;
+}
+.route-map__next { white-space: normal; margin: 6px 0 0 0; }
+.route-map__stop { margin-top: 10px; padding-top: 10px; border-top-width: 1px; border-color: var(--line); }
+.route-map__stop-head { align-items: flex-end; }
+.route-map__stop-title { font-size: 16px; -unity-font: url("Fonts/Figtree-SemiBold.ttf"); -unity-font-definition: initial; color: var(--ink); margin: 0; padding: 0; white-space: normal; }
+.route-map__stop-year { -unity-font: url("Fonts/Fraunces-Medium.ttf"); -unity-font-definition: initial; font-size: 18px; color: var(--muted); margin: 0 0 0 8px; padding: 0; }
+.route-map__stop-note { white-space: normal; margin: 4px 0 0 0; font-size: 14px; }
+.route-map__actions { margin-top: 12px; }
+.route-map__actions--small { margin-top: 8px; }
+
+/* ---------- Prezent: aerul zilei ---------- */
+.present-air { display: none; -unity-background-scale-mode: stretch-to-fill; }
+.present-air-label {
+    position: absolute;
+    left: 0; right: 0; top: 118px;
+    -unity-text-align: middle-center;
+    -unity-font: url("Fonts/Fraunces-Italic.ttf");
+    -unity-font-definition: initial;
+    font-size: 15px;
+    color: #FFFFFF;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 1.2s;
+}
+.present-air-label--on { opacity: 1; }
+
+/* Pe traseu, prin cameră (RouteHud) */
+.route-hud {
+    background-color: rgba(255, 255, 255, 0.95);
+    border-width: 1px;
+    border-top-width: 4px;
+    border-color: var(--line);
+    border-radius: 24px;
+    padding: 12px 14px 12px 14px;
+    margin-bottom: 12px;
+}
+.route-hud__head { align-items: center; }
+.route-hud__compass {
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background-color: var(--bg);
+    margin-right: 12px;
+    align-items: center;
+    justify-content: center;
+}
+.route-hud__arrow { width: 24px; height: 24px; }
+.route-hud__title {
+    font-size: 17px;
+    -unity-font: url("Fonts/Figtree-SemiBold.ttf");
+    -unity-font-definition: initial;
+    color: var(--ink);
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+.route-hud__close,
+.route-hud__close:hover {
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    border-width: 0;
+    background-color: var(--bg);
+    color: var(--muted);
+    font-size: 20px;
+    margin: 0 0 0 8px;
+    padding: 0;
+    -unity-text-align: middle-center;
+}
+.route-hud__actions { margin-top: 10px; }
+.route-hud__stop {
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom-width: 1px;
+    border-color: var(--line);
+}
+.route-hud__stop-title {
+    -unity-font: url("Fonts/Fraunces-Medium.ttf");
+    -unity-font-definition: initial;
+    font-size: 19px;
+    color: var(--ink);
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+.route-hud__stop-note { white-space: normal; margin: 4px 0 0 0; font-size: 14px; }
+
+/* Viitor: numărătoarea inversă din cardul capsulei */
+.capsule-countdown {
+    -unity-font: url("Fonts/Fraunces-Medium.ttf");
+    -unity-font-definition: initial;
+    font-size: 30px;
+    color: var(--future);
+    margin: 6px 0 2px 0;
+    padding: 0;
+    letter-spacing: 1px;
+}
+.capsule-growth { margin: 0 0 6px 0; white-space: normal; }
+
+/* Viitorul (FutureLook): linia de scanare a trecerii și panourile „holografice” */
+.future-scan {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 28px;
+    background-color: rgba(130, 220, 255, 0.14);
+}
+.future-scan__line {
+    height: 2px;
+    margin-top: 13px;
+    background-color: rgba(200, 244, 255, 0.95);
+}
+.time-future .camera-card,
+.time-future .detail-card,
+.time-future .route-hud {
+    background-color: rgba(250, 252, 255, 0.86);
+    border-width: 1px;
+    border-color: rgba(110, 200, 255, 0.85);
+}
+.time-future .round-btn {
+    border-width: 1px;
+    border-color: rgba(110, 200, 255, 0.7);
+}
+.time-future .mode-word { letter-spacing: 3px; }
+
+/* Orașul visat (DreamManager, MapDreams) */
+.dream-add,
+.dream-add:hover {
+    align-self: center;
+    margin-bottom: 10px;
+    background-color: rgba(250, 252, 255, 0.9);
+    border-width: 1px;
+    border-color: rgba(110, 200, 255, 0.85);
+    color: var(--future);
+}
+.dream-eyebrow { color: var(--future); margin: 0 0 2px 0; }
+.dream-kinds { flex-direction: row; flex-wrap: wrap; margin: 10px -3px 4px -3px; }
+.dream-kind,
+.dream-kind:hover,
+.dream-kind:active {
+    height: 34px;
+    margin: 3px;
+    padding: 0 12px;
+    border-width: 1px;
+    border-color: var(--line);
+    border-radius: 17px;
+    background-color: var(--surface);
+    color: var(--muted);
+    font-size: 14px;
+    -unity-font: url("Fonts/Figtree-SemiBold.ttf");
+    -unity-font-definition: initial;
+}
+.dream-kind--on,
+.dream-kind--on:hover,
+.dream-kind--on:active {
+    border-color: var(--future);
+    background-color: var(--future-tint);
+    color: var(--future);
+}
+.dream-input { min-height: 70px; margin-top: 8px; }
+.map-dream {
+    position: absolute;
+    background-color: rgba(221, 243, 236, 0.92);
+    border-width: 2px;
+    border-color: rgba(30, 122, 100, 0.85);
+    align-items: center;
+    justify-content: center;
+}
+.map-dream--on { border-color: rgba(110, 200, 255, 1); background-color: rgba(230, 246, 255, 0.98); }
+.map-dream__votes {
+    font-size: 13px;
+    -unity-font: url("Fonts/Figtree-ExtraBold.ttf");
+    -unity-font-definition: initial;
+    color: var(--future);
+    margin: 0;
+    padding: 0;
+}
+.map-dreams { padding-bottom: 14px; }
+.map-dreams__body { white-space: normal; margin: 6px 0 0 0; font-size: 14px; }
+
+.dream-buildings { margin-top: 0; padding-left: 10px; border-left-width: 2px; border-color: var(--future-tint); }
+.dream-kind--small,
+.dream-kind--small:hover,
+.dream-kind--small:active { height: 30px; font-size: 13px; padding: 0 10px; }
+.dream-hint { margin: 4px 0 0 0; white-space: normal; color: var(--future); }
+.dream-nav { align-items: center; margin-top: 10px; }
+.dream-nav__btn { width: 40px; height: 40px; font-size: 22px; }
+.dream-nav__index { -unity-text-align: middle-center; margin: 0 8px; }

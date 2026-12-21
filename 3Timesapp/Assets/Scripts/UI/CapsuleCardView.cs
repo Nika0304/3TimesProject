@@ -13,7 +13,9 @@ namespace ThreeTimes.UI
     {
         readonly VisualElement overlay, card, icon;
         readonly Button dim;
-        readonly Label title, count, text;
+        readonly Label title, count, text, countdown, growth;
+        SavedTrace ticking;
+        IVisualElementScheduledItem tick;
         readonly Button add, seal, delete, removeMine;
         Action onAdd, onSeal, onDelete, onRemoveMine;
 
@@ -28,6 +30,9 @@ namespace ThreeTimes.UI
             title = root.Q<Label>("capsule-card-title");
             count = root.Q<Label>("capsule-card-count");
             text = root.Q<Label>("capsule-card-text");
+            countdown = root.Q<Label>("capsule-card-countdown");
+            growth = root.Q<Label>("capsule-card-growth");
+            if (countdown != null) tick = countdown.schedule.Execute(Tick).Every(1000);
             add = root.Q<Button>("capsule-card-add");
             seal = root.Q<Button>("capsule-card-seal");
             delete = root.Q<Button>("capsule-card-delete");
@@ -82,6 +87,21 @@ namespace ThreeTimes.UI
                 text.text = $"Nu mai primește urme. Se deschide {when}." + window;
             }
 
+            ticking = c;
+            Tick();
+            if (growth != null)
+            {
+                bool growing = !c.collecting && !ready;
+                UIRouter.SetVisible(growth, growing);
+                if (growing)
+                {
+                    string people = c.visitors <= 0 ? "Încă n-a trecut nimeni pe lângă ea."
+                        : c.visitors == 1 ? "A trecut un om pe lângă ea."
+                        : $"Au trecut {c.visitors} {(c.visitors < 20 ? "oameni" : "de oameni")} pe lângă ea.";
+                    growth.text = $"Sămânța din ea crește cu fiecare zi și cu fiecare om care trece pe aici. {people}";
+                }
+            }
+
             UIRouter.SetVisible(add, c.collecting && (!personal || c.mine) && addItem != null);
             UIRouter.SetVisible(seal, c.collecting && c.mine && sealNow != null);
             // După sigilare nu se mai schimbă nimic înăuntru: urmele nu se mai scot, iar capsula se poate șterge doar
@@ -95,6 +115,15 @@ namespace ThreeTimes.UI
                 card.RemoveFromClassList("detail-card--closed");
                 dim.RemoveFromClassList("sheet-dim--hidden");
             }).StartingIn(30);
+        }
+
+        /// <summary>Numărătoarea inversă, o dată pe secundă, cât e cardul deschis.</summary>
+        void Tick()
+        {
+            if (countdown == null) return;
+            string left = IsOpen && ticking != null ? CapsuleText.Countdown(ticking) : null;
+            UIRouter.SetVisible(countdown, left != null);
+            if (left != null) countdown.text = left;
         }
 
         /// <summary>Capsula anului: înainte de 1 ianuarie (câte urme a strâns) sau după deschidere (emoțiile anului).</summary>
@@ -134,6 +163,9 @@ namespace ThreeTimes.UI
                 text.text = $"Urmele lăsate în {city} în {y.year}, cu bifa „capsula anului”, se strâng aici. " +
                             $"Se deschide {CapsuleText.When(y)}, pentru toți, și poate fi deschisă două săptămâni.";
             }
+            ticking = opened ? null : y;
+            Tick();
+            if (growth != null) UIRouter.SetVisible(growth, false);
             bool collecting = !opened && y.year == RomaniaTime.Today.Year;
             onAdd = collecting ? leaveTrace : null;
             add.text = $"Lasă o urmă pentru {y.year}";

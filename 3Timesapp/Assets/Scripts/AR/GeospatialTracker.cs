@@ -22,6 +22,8 @@ namespace ThreeTimes.AR
         public double HorizontalAccuracy; // metri
         public double VerticalAccuracy;   // metri
         public double YawAccuracy;        // grade
+        /// <summary>Orientarea camerei în cadrul Est-Sus-Nord (X = est, Y = sus, Z = nord). În simulare: identitate.</summary>
+        public Quaternion EunRotation;
     }
 
     /// <summary>
@@ -128,7 +130,8 @@ namespace ThreeTimes.AR
                 Altitude = pose.Altitude,
                 HorizontalAccuracy = pose.HorizontalAccuracy,
                 VerticalAccuracy = pose.VerticalAccuracy,
-                YawAccuracy = pose.OrientationYawAccuracy
+                YawAccuracy = pose.OrientationYawAccuracy,
+                EunRotation = pose.EunRotation
             };
             Fix = fix;
             SetQuality(Evaluate(fix));
@@ -187,7 +190,8 @@ namespace ThreeTimes.AR
                 Altitude = simAltitude,
                 HorizontalAccuracy = Mathf.Lerp(25f, 3f, k),
                 VerticalAccuracy = Mathf.Lerp(10f, 2f, k),
-                YawAccuracy = Mathf.Lerp(40f, 5f, k)
+                YawAccuracy = Mathf.Lerp(40f, 5f, k),
+                EunRotation = Quaternion.identity
             };
             Fix = fix;
             SetQuality(Evaluate(fix));

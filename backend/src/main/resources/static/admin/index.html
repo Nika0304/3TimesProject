@@ -58,6 +58,31 @@
   .why-del .row { display: flex; gap: 8px; }
   button.del-go { background: var(--danger); border-color: var(--danger); color: #fff; flex: 1; }
   .empty-state { text-align: center; color: var(--muted); padding: 60px 0; }
+
+  /* ---------- Trecutul ---------- */
+  #past[hidden], #messages[hidden] { display: none; }
+  #past h2 { font-size: 18px; margin: 28px 0 6px; }
+  #past h2:first-child { margin-top: 0; }
+  #past .lead { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .past-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px;
+               margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .past-card.done { opacity: .55; }
+  .past-card .head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .past-card .head b { font-size: 16px; }
+  .past-card .key { font-size: 12px; color: var(--muted); }
+  .past-card label { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .past-card textarea { width: 100%; min-height: 70px; font: inherit; padding: 8px 10px; border: 1px solid var(--line);
+                        border-radius: 10px; resize: vertical; }
+  .past-card textarea.guide { min-height: 110px; }
+  .past-card .hint { font-size: 12px; color: var(--warn); }
+  table.past { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line);
+               border-radius: 14px; overflow: hidden; font-size: 14px; }
+  table.past th, table.past td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.past th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  table.past input { width: 72px; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; }
+  table.past select { font: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); }
+  button.small { padding: 5px 12px; font-size: 13px; }
+  .saved { color: var(--ok); font-size: 13px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -71,12 +96,18 @@
     <button data-filter="reported">Raportate</button>
     <button data-filter="review">De verificat (AI)</button>
     <button data-filter="capsules">Capsule de verificat</button>
+    <button data-filter="past">Trecut</button>
+    <button data-filter="messages">Mesaje</button>
+    <button data-filter="dreams">Orașul visat</button>
   </div>
   <button class="refresh" id="refresh">Reîncarcă</button>
 </header>
 <main>
   <p id="status">Se încarcă…</p>
   <div class="grid" id="grid"></div>
+  <section id="past" hidden></section>
+  <section id="messages" hidden></section>
+  <section id="dreams" hidden></section>
 </main>
 <script>
   const TYPES = { TEXT: "Text", PHOTO: "Poză", VOICE: "Voce" };
@@ -264,10 +295,291 @@
   document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => {
     filter = b.dataset.filter;
     document.querySelectorAll("[data-filter]").forEach(x => x.classList.toggle("on", x === b));
-    render();
+    showSection(filter);
   });
-  document.getElementById("refresh").onclick = load;
+  document.getElementById("refresh").onclick = () =>
+    filter === "past" ? loadPast() : filter === "messages" ? loadMessages() : filter === "dreams" ? loadDreams() : load();
   load();
+
+  // ---------------------------------------------------------------- Mesaje („Ia legătura cu noi”)
+  // Afișate doar ca text (textContent), niciodată ca HTML.
+
+  const msgBox = document.getElementById("messages");
+  const REASON = { problema: "O problemă", idee: "O idee", altceva: "Altceva" };
+
+  async function loadMessages() {
+    status.textContent = "Se încarcă mesajele…";
+    try {
+      const data = await api("/api/v1/admin/mesaje");
+      const fresh = data.messages.filter(m => m.status === "new").length;
+      status.textContent = `${fresh} mesaje noi · ${data.messages.length} în total`;
+      renderMessages(data.messages);
+    } catch (e) {
+      status.textContent = "Nu am putut încărca mesajele: " + e.message;
+    }
+  }
+
+  function renderMessages(list) {
+    msgBox.replaceChildren();
+    if (list.length === 0) { msgBox.append(el("div", "empty-state", "Niciun mesaj încă.")); return; }
+    for (const m of list) {
+      const c = el("div", "past-card" + (m.status === "new" ? "" : " done"));
+      const head = el("div", "head");
+      head.append(el("b", null, REASON[m.reason] || m.reason), el("span", "key", when(m.createdAt)));
+      if (m.status !== "new") head.append(el("span", "badge capsule", "rezolvat"));
+      c.append(head, el("div", "text", m.text));
+      if (m.email) {
+        const mail = el("a", "key", m.email);
+        mail.href = "mailto:" + encodeURIComponent(m.email).replace(/%40/g, "@");
+        c.append(mail);
+      }
+      const row = el("div", "actions");
+      const b = el("button", m.status === "new" ? "keep" : "small", m.status === "new" ? "Rezolvat" : "Redeschide");
+      b.onclick = async () => {
+        try { await api(`/api/v1/admin/mesaje/${m.id}?status=${m.status === "new" ? "done" : "new"}`, "POST"); await loadMessages(); }
+        catch (e) { alert("Nu a mers: " + e.message); }
+      };
+      row.append(b);
+      c.append(row);
+      msgBox.append(c);
+    }
+  }
+
+  // ---------------------------------------------------------------- Orașul visat (Viitor)
+  // Ideile puse de oameni (copac, bancă...): cele raportate, ascunse sau semnalate de AI vin primele.
+
+  const dreamBox = document.getElementById("dreams");
+  const KIND = { TREE: "Copac", BENCH: "Bancă", FOUNTAIN: "Fântână", BIKE: "Pistă de biciclete", LIGHT: "Lumină",
+                 PLAY: "Loc de joacă", FLOWERS: "Flori", BUILDING: "Clădire", OTHER: "Altceva" };
+
+  async function loadDreams() {
+    status.textContent = "Se încarcă ideile…";
+    try {
+      const data = await api("/api/v1/admin/visat");
+      const check = data.ideas.filter(d => d.hidden || d.reports > 0 || d.moderation !== "ok").length;
+      status.textContent = `${check} de verificat · ${data.ideas.length} idei în total`;
+      renderDreams(data.ideas);
+    } catch (e) {
+      status.textContent = "Nu am putut încărca ideile: " + e.message;
+    }
+  }
+
+  function renderDreams(list) {
+    dreamBox.replaceChildren();
+    if (list.length === 0) { dreamBox.append(el("div", "empty-state", "Nicio idee încă.")); return; }
+    for (const d of list) {
+      const flagged = d.hidden || d.reports > 0 || d.moderation !== "ok";
+      const c = el("div", "past-card" + (flagged ? "" : " done"));
+      const head = el("div", "head");
+      head.append(el("b", null, KIND[d.kind] || d.kind), el("span", "key", when(d.createdAt)),
+                  el("span", "key", `${d.votes} ${d.votes === 1 ? "vot" : "voturi"}`));
+      if (d.hidden) head.append(el("span", "badge", "ascunsă"));
+      if (d.reports > 0) head.append(el("span", "badge", `${d.reports} raportări`));
+      if (d.moderation !== "ok") head.append(el("span", "badge", "AI: " + (d.moderationReason || d.moderation)));
+      c.append(head, el("div", "text", d.text || "(fără frază)"));
+      const map = el("a", "key", `${d.latitude.toFixed(5)}, ${d.longitude.toFixed(5)}`);
+      map.href = `https://www.openstreetmap.org/?mlat=${d.latitude}&mlon=${d.longitude}#map=19/${d.latitude}/${d.longitude}`;
+      map.target = "_blank";
+      c.append(map);
+      const row = el("div", "actions");
+      const act = (label, cls, action, ask) => {
+        const b = el("button", cls, label);
+        b.onclick = async () => {
+          if (ask && !confirm(ask)) return;
+          try { await api(`/api/v1/admin/visat/${d.id}?action=${action}`, "POST"); await loadDreams(); }
+          catch (e) { alert("Nu a mers: " + e.message); }
+        };
+        row.append(b);
+      };
+      act("E în regulă", "keep", "ok");
+      if (!d.hidden) act("Ascunde", "small", "hide");
+      act("Șterge", "small", "delete", "Ștergi ideea pentru totdeauna?");
+      c.append(row);
+      dreamBox.append(c);
+    }
+  }
+
+  // ---------------------------------------------------------------- Trecutul
+  // Sugestiile utilizatorilor, alinierile trimise de pe telefoane, alinierea comună și textele notițelor / ghidului.
+  // Totul se afișează ca text (textContent / value), niciodată ca HTML.
+
+  const pastBox = document.getElementById("past");
+  let past = null;
+  const PLACES = ["Opera", "Palatul Lloyd", "Palatul Neuhausz", "Palatul Merbl", "Palatul Dauerbach",
+                  "Palatul Hilt-Vogel", "Palatul Széchényi", "Palatul Löffler", "Palatul Weiss", "Catedrala", "UPT Electro"];
+
+  function showSection(f) {
+    pastBox.hidden = f !== "past";
+    msgBox.hidden = f !== "messages";
+    dreamBox.hidden = f !== "dreams";
+    grid.hidden = f === "past" || f === "messages" || f === "dreams";
+    if (f === "past") loadPast();
+    else if (f === "messages") loadMessages();
+    else if (f === "dreams") loadDreams();
+    else render();
+  }
+
+  async function api(url, method, body) {
+    const r = await fetch(url, { method: method || "GET", cache: "no-store",
+      headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Eroare " + r.status);
+    return r.status === 204 ? null : r.json().catch(() => null);
+  }
+
+  async function loadPast() {
+    status.textContent = "Se încarcă Trecutul…";
+    try {
+      past = await api("/api/v1/admin/trecut");
+      const fresh = past.suggestions.filter(s => s.status === "new").length;
+      status.textContent = `${fresh} sugestii noi · ${past.alignments.length} alinieri trimise de pe telefoane`;
+      renderPast();
+    } catch (e) {
+      status.textContent = "Nu am putut încărca Trecutul: " + e.message;
+    }
+  }
+
+  function when(iso) {
+    const d = new Date(iso);
+    return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+  const num = v => Math.round(v * 100) / 100;
+
+  function renderPast() {
+    pastBox.replaceChildren();
+
+    // 1. Sugestii
+    pastBox.append(el("h2", null, "Sugestii de la utilizatori"),
+      el("p", "lead", "Trimise din aplicație (Meniu → „Propune ceva pentru Trecut”). Nu sunt publice."));
+    if (past.suggestions.length === 0) pastBox.append(el("p", "lead", "Nicio sugestie încă."));
+    for (const s of past.suggestions) {
+      const c = el("div", "past-card" + (s.status === "new" ? "" : " done"));
+      const head = el("div", "head");
+      head.append(el("b", null, s.place || "(fără loc)"), el("span", "key", (s.year ? s.year + " · " : "") + when(s.createdAt)));
+      if (s.status !== "new") head.append(el("span", "badge capsule", s.status === "done" ? "rezolvată" : "ignorată"));
+      c.append(head, el("div", "text", s.text));
+      const row = el("div", "actions");
+      const mark = (status) => async () => {
+        try { await api(`/api/v1/admin/trecut/suggestions/${s.id}?status=${status}`, "POST"); s.status = status; renderPast(); }
+        catch (e) { alert("Nu a mers: " + e.message); }
+      };
+      if (s.status === "new") {
+        const done = el("button", "keep", "Rezolvată"); done.onclick = mark("done");
+        const skip = el("button", null, "Ignoră"); skip.onclick = mark("dismissed");
+        row.append(done, skip);
+      } else {
+        const back = el("button", "small", "Redeschide"); back.onclick = mark("new");
+        row.append(back);
+      }
+      c.append(row);
+      pastBox.append(c);
+    }
+
+    // 2. Alinieri trimise
+    pastBox.append(el("h2", null, "Alinieri făcute pe telefoane"),
+      el("p", "lead", "Când cineva aliniază o clădire în piață și apasă „Gata”, poziția ajunge aici. " +
+        "„Aplică pentru toți” o face poziția de pornire pe toate telefoanele."));
+    if (past.alignments.length === 0) pastBox.append(el("p", "lead", "Nicio aliniere trimisă încă."));
+    else {
+      const t = el("table", "past");
+      const h = el("tr"); ["Clădire", "x (m)", "y (m)", "z (m)", "rotire (°)", "Când", ""].forEach(x => h.append(el("th", null, x)));
+      t.append(h);
+      for (const a of past.alignments) {
+        const r = el("tr");
+        [a.place, num(a.x), num(a.y), num(a.z), num(a.yaw), when(a.createdAt)].forEach(x => r.append(el("td", null, String(x))));
+        const td = el("td"); const b = el("button", "small keep", "Aplică pentru toți");
+        b.onclick = async () => {
+          try { await api(`/api/v1/admin/trecut/alignments/${a.id}/apply`, "POST"); await loadPast(); }
+          catch (e) { alert("Nu a mers: " + e.message); }
+        };
+        td.append(b); r.append(td); t.append(r);
+      }
+      pastBox.append(t);
+    }
+
+    // 3. Alinierea comună
+    pastBox.append(el("h2", null, "Alinierea comună"),
+      el("p", "lead", "Cât e mutată fiecare clădire față de poziția GPS, pe toate telefoanele: x spre dreapta și z " +
+        "spre piață (la Operă) sau x spre est și z spre nord (palate, Catedrală), y în sus, rotirea în grade. " +
+        "Fiecare telefon își mai poate face corectura lui."));
+    const ot = el("table", "past");
+    const oh = el("tr"); ["Clădire", "x", "y", "z", "rotire", "", ""].forEach(x => oh.append(el("th", null, x)));
+    ot.append(oh);
+    const ids = [...new Set([...past.offsets.map(o => o.id)])];
+    const addRow = (id, o) => {
+      const r = el("tr");
+      let nameCell;
+      if (id == null) {
+        const sel = el("select");
+        PLACES.filter(p => !ids.includes(p)).forEach(p => { const op = el("option", null, p); op.value = p; sel.append(op); });
+        nameCell = el("td"); nameCell.append(sel); r.dataset.select = "1"; r._sel = sel;
+      } else nameCell = el("td", null, id);
+      r.append(nameCell);
+      const inputs = ["x", "y", "z", "yaw"].map(k => {
+        const i = el("input"); i.type = "number"; i.step = k === "yaw" ? "0.5" : "0.05"; i.value = o ? num(o[k]) : 0;
+        const td = el("td"); td.append(i); r.append(td); return i;
+      });
+      const save = el("button", "small keep", "Salvează");
+      save.onclick = async () => {
+        const target = id ?? r._sel.value;
+        const [x, y, z, yaw] = inputs.map(i => parseFloat(i.value) || 0);
+        try { await api("/api/v1/admin/trecut/offsets", "POST", { id: target, x, y, z, yaw }); await loadPast(); }
+        catch (e) { alert("Nu a mers: " + e.message); }
+      };
+      const tdS = el("td"); tdS.append(save); r.append(tdS);
+      const tdD = el("td");
+      if (id != null) {
+        const del = el("button", "small del", "Șterge");
+        del.onclick = async () => {
+          if (!confirm(`Ștergi alinierea comună pentru ${id}?`)) return;
+          try { await api(`/api/v1/admin/trecut/offsets/${encodeURIComponent(id)}`, "DELETE"); await loadPast(); }
+          catch (e) { alert("Nu a mers: " + e.message); }
+        };
+        tdD.append(del);
+      }
+      r.append(tdD);
+      ot.append(r);
+    };
+    for (const o of past.offsets) addRow(o.id, o);
+    if (PLACES.some(p => !ids.includes(p))) addRow(null, null);
+    pastBox.append(ot);
+
+    // 4. Texte
+    pastBox.append(el("h2", null, "Notițele și ghidul vocal"),
+      el("p", "lead", "Aplicația ia textele de aici când intră în Trecut (are nevoie de server). Gol = textul din aplicație."));
+    for (const t of past.texts) {
+      const c = el("div", "past-card");
+      const head = el("div", "head");
+      head.append(el("b", null, t.label), el("span", "key", t.key + (t.updatedAt ? " · " + when(t.updatedAt) : "")));
+      c.append(head);
+      let note = null;
+      if (t.key !== "Opera") {
+        c.append(el("label", null, "Notița (pe ecran)"));
+        note = el("textarea"); note.value = t.noteText || ""; c.append(note);
+      }
+      c.append(el("label", null, "Povestea ghidului vocal"));
+      const guide = el("textarea", "guide"); guide.value = t.guideText || ""; c.append(guide);
+      const originalGuide = t.guideText || "";
+      const hint = el("div", "hint", "Povestea schimbată nu mai are vocea Sulafat: o citește vocea telefonului până rulați " +
+        "din nou tools/ghid_vocal/genereaza_ghid.py (după ce copiați textul și în GuideTexts.cs).");
+      hint.hidden = true;
+      guide.oninput = () => { hint.hidden = guide.value.trim() === originalGuide.trim(); };
+      c.append(hint);
+      const row = el("div", "actions");
+      const save = el("button", "keep", "Salvează");
+      const ok = el("span", "saved", "");
+      save.onclick = async () => {
+        try {
+          await api("/api/v1/admin/trecut/texts", "POST",
+            { key: t.key, noteText: note ? note.value : null, guideText: guide.value });
+          ok.textContent = "Salvat";
+          setTimeout(() => ok.textContent = "", 2500);
+        } catch (e) { alert("Nu a mers: " + e.message); }
+      };
+      row.append(save, ok);
+      c.append(row);
+      pastBox.append(c);
+    }
+  }
 </script>
 </body>
 </html>

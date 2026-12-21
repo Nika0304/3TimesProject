@@ -198,6 +198,25 @@ namespace ThreeTimes.AR
         }
 
         /// <summary>Ascunde sau arată urmele din AR (pentru poza locului fără urme).</summary>
+        /// <summary>Anul deschiderii capsulei celei mai apropiate, încă nedeschise (0 dacă nu e niciuna).</summary>
+        public int NearestCapsuleYear()
+        {
+            if (tracker == null || !tracker.Fix.HasValue) return 0;
+            var f = tracker.Fix.Value;
+            double best = double.MaxValue;
+            int year = 0;
+            foreach (var c in capsules.Values)
+            {
+                if (c == null || c.opened || !c.IsCapsule) continue;
+                if (!RomaniaTime.TryParseUtc(c.unlockAt, out var at)) continue;
+                double dx = (c.longitude - f.Longitude) * Math.Cos(f.Latitude * Math.PI / 180.0) * 111320.0;
+                double dy = (c.latitude - f.Latitude) * 110574.0;
+                double d = dx * dx + dy * dy;
+                if (d < best) { best = d; year = RomaniaTime.FromUtc(at).Year; }
+            }
+            return year;
+        }
+
         public void SetTracesVisible(bool visible)
         {
             tracesVisible = visible;

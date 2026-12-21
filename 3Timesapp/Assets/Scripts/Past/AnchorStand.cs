@@ -30,6 +30,13 @@ namespace ThreeTimes.Past
         /// <summary>Precizia localizării când s-a creat ancora (ca să știm când merită una mai bună).</summary>
         public double HorizontalAccuracy { get; private set; }
         public double YawAccuracy { get; private set; }
+        /// <summary>Numele clădirii pentru corectura de aliniere (AlignStore): „Catedrala”, „Palatul Weiss”...</summary>
+        public string Id { get; set; }
+        /// <summary>Orientarea ancorei (doar în jurul verticalei), fără corectura de aliniere.</summary>
+        public Quaternion BaseRotation { get; private set; } = Quaternion.identity;
+        /// <summary>Cât timp aliniezi cu degetul, clădirea urmează imediat (fără netezire).</summary>
+        public static bool Snappy;
+
         /// <summary>Ancoră de rezervă (fără teren Google), mai puțin sigură.</summary>
         public bool Fallback { get; private set; }
 
@@ -38,10 +45,11 @@ namespace ThreeTimes.Past
         static bool hasGround;
         bool placed;
 
-        public static AnchorStand Create(string name, GameObject raw, GeoFix fix, bool fallback)
+        public static AnchorStand Create(string name, GameObject raw, GeoFix fix, bool fallback, string id = null)
         {
             var go = new GameObject(name);
             var stand = go.AddComponent<AnchorStand>();
+            stand.Id = id;
             stand.Replace(raw, fix, fallback);
             stand.Follow(true);
             return stand;
@@ -75,13 +83,18 @@ namespace ThreeTimes.Past
 
             var fix = Tracker != null ? Tracker.Fix : null;
             bool trusted = fix.HasValue && fix.Value.YawAccuracy <= TrustYaw && fix.Value.HorizontalAccuracy <= TrustHorizontal;
-            if (placed && !trusted && !force) return;
+            if (placed && !trusted && !force && !Snappy) return;
 
             var target = Raw.position;
             if (hasGround) target.y = groundY;
             var rotation = Quaternion.Euler(0f, Raw.rotation.eulerAngles.y, 0f);
+            BaseRotation = rotation;
+            // Corectura făcută de mână, pe loc (PastAlign): mutare în cadrul ancorei și rotire în jurul verticalei.
+            var fixUp = AlignStore.Get(Id);
+            target += rotation * new Vector3(fixUp.x, fixUp.y, fixUp.z);
+            rotation *= Quaternion.Euler(0f, fixUp.w, 0f);
 
-            if (!placed || force || (target - transform.position).sqrMagnitude > 400f)
+            if (!placed || force || Snappy || (target - transform.position).sqrMagnitude > 400f)
             {
                 transform.SetPositionAndRotation(target, rotation);
                 placed = true;

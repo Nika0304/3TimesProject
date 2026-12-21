@@ -54,6 +54,7 @@ namespace ThreeTimes.Data
         public int itemCount;         // câte urme are
         public int myItems;           // câte sunt ale mele
         public int maxItems;          // cel mult (10)
+        public int visitors;          // câți au trecut pe lângă ea (capsula care crește)
         /// <summary>Urmele din capsulă, după ce am deschis-o (doar în memorie).</summary>
         [NonSerialized] public List<SavedTrace> items = new List<SavedTrace>();
 

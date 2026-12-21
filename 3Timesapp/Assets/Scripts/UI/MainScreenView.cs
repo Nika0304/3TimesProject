@@ -49,6 +49,8 @@ namespace ThreeTimes.UI
         public event Action AccountDeleted;
         /// <summary>Ai atins anul de sus, în Trecut, cu camera pornită (înapoi la 1900).</summary>
         public event Action YearTapped;
+        /// <summary>Anul ales pe cursor în Trecut: 1989 (punctul liliac) sau 1900 (capătul din stânga).</summary>
+        public event Action<int> PastYearPicked;
 
         public bool CameraOn { get; private set; }
 
@@ -83,6 +85,13 @@ namespace ThreeTimes.UI
 
         VisualElement screenLog;
         NotificationsView notifications;
+        ContactView contact;
+        RoutesView routes;
+        RouteHud routeHud;
+        bool routeFromList;
+
+        /// <summary>Harta e deschisă (peste ecranul principal).</summary>
+        public bool MapOpen => map != null && map.IsOpen;
         Label logText;
         VisualElement screenMain, screenMenu, screenAbout, pastTint, cameraPrompt, simTraces;
         VisualElement pastNote;
@@ -193,6 +202,7 @@ namespace ThreeTimes.UI
             root.Q<Button>("menu-account").clicked += () => account.Open();
             root.Q<Button>("menu-about").clicked += OpenAbout;
             notifications = new NotificationsView(root, router, this);
+            contact = new ContactView(root, router, this);
 
             // Serverul: adresa se poate schimba (la hotspot, IP-ul laptopului)
             serverField = root.Q<TextField>("server-url");
@@ -287,7 +297,7 @@ namespace ThreeTimes.UI
                                         if (MapMyTraces != null) MapMyTraces(done);
                                         else done(null, "Urmele nu sunt încă legate în scenă.");
                                     });
-            root.Q<Button>("action-map").clicked += () => { map.Open(); MapRequested?.Invoke(); };
+            root.Q<Button>("action-map").clicked += OpenMap;
             postcard = new PostcardView(root, router, this, tracker, () => VisibleTraces?.Invoke());
             root.Q<Button>("action-postcard").clicked += () =>
             {
@@ -296,10 +306,29 @@ namespace ThreeTimes.UI
                     router.Toast("Pornește camera ca să faci o carte poștală din ce vezi.");
                     return;
                 }
-                postcard.Create(Look(Mode).Word);
+                // În Trecut: „Fotografia în timp”, o carte poștală de epocă, cu anul de pe ecran.
+                if (Mode == TimeMode.Past && pastEra && int.TryParse(modeWord.text, out int pastYear))
+                    postcard.CreateVintage(pastYear, PastPlaceName(pastYear));
+                else postcard.Create(Look(Mode).Word);
                 PostcardRequested?.Invoke();
             };
             root.Q<Button>("menu-postcards").clicked += () => { CloseMenu(); postcard.OpenList(); };
+
+            // Traseele ghidate: lista (Meniu → Trasee sau „Trasee” pe hartă) și harta cu drumul animat.
+            routes = new RoutesView(root, r => { routeFromList = true; map.OpenRoute(r); });
+            root.Q<Button>("menu-routes").clicked += () => { CloseMenu(); routes.Open(); };
+            map.RoutesRequested += () => routes.Open();
+            map.RouteClosed += () => { if (routeFromList) routes.Open(); routeFromList = false; };
+            // „Pornește traseul”: drumul se vede prin cameră, în Prezent (RouteTrail), cu cardul de sus (RouteHud).
+            map.RouteWalkStarted += () =>
+            {
+                routeFromList = false;
+                if (routes.IsOpen) routes.Close();
+                map.Close();
+                if (Mode != TimeMode.Present) Select(TimeMode.Present);
+                if (!CameraOn) CameraRequested?.Invoke();
+            };
+            routeHud = new RouteHud(root, this, tracker, OpenMap);
 
             // Cursorul timpului: tragere pe bară + atingere pe etichete
             slider.RegisterCallback<PointerDownEvent>(OnPointerDown);
@@ -316,6 +345,15 @@ namespace ThreeTimes.UI
             ApplyMode(Mode);
         }
 
+        /// <summary>Harta; pe traseu se deschide direct pe drumul tău.</summary>
+        void OpenMap()
+        {
+            var live = RouteGuide.Live;
+            if (live != null && live.OnRoute) map.OpenRoute(live.Current);
+            else map.Open();
+            MapRequested?.Invoke();
+        }
+
         void Update()
         {
             // Butonul „Înapoi” de pe Android
@@ -326,11 +364,13 @@ namespace ThreeTimes.UI
             else if (capsuleCard.IsOpen) capsuleCard.Close();
             else if (postcard.IsOpen) postcard.Close();
             else if (postcard.ListOpen) postcard.CloseList();
+            else if (routes.IsOpen) routes.Close();
             else if (map.IsOpen) map.Back();
             else if (traceSheet.IsOpen) { if (!traceSheet.HandleBack()) traceSheet.Close(); }
             else if (IsVisible(screenLog)) UIRouter.SetVisible(screenLog, false);
             else if (account.IsOpen) account.Back();
             else if (notifications.IsOpen) notifications.Close();
+            else if (contact.IsOpen) contact.Close();
             else if (IsVisible(screenAbout)) CloseAbout();
             else if (IsVisible(screenMenu)) CloseMenu();
             else if (Mode != TimeMode.Present) Select(TimeMode.Present);
@@ -531,6 +571,15 @@ namespace ThreeTimes.UI
 
         bool pastEra;
 
+        /// <summary>Unde e făcută fotografia în timp, cu numele de atunci.</summary>
+        static string PastPlaceName(int year)
+        {
+            if (ThreeTimes.Past.PastPlaces.MeciptActive) return "MECIPT-1, Institutul Politehnic Timișoara";
+            if (ThreeTimes.Past.PastPlaces.UptActive) return "Institutul Politehnic „Traian Vuia”, Timișoara";
+            if (year == 1989) return "Piața Operei, Timișoara";
+            return year < 1919 ? "Teatrul orașului, Temesvár" : "În fața Operei, Timișoara";
+        }
+
         /// <summary>Tema de epocă a ecranului principal (gradienți sepia, texte de culoarea hârtiei, butoane de carton).</summary>
         public void SetPastEra(bool on)
         {
@@ -547,6 +596,15 @@ namespace ThreeTimes.UI
             pastNoteTitle.text = title;
             pastNoteText.text = text;
             pastNoteYear.text = year.ToString();
+            // În 1989 nu e o carte poștală din Temesvár, ci o foaie bătută la mașină, cu ștampila orașului.
+            bool revolution = year == 1989;
+            pastNote.EnableInClassList("past-note--1989", revolution);
+            var greeting = pastNote.Q<Label>(className: "past-note__greeting");
+            // Până în 1919 orașul era Temesvár (Austro-Ungaria); după, Timișoara.
+            bool romanian = year >= 1919;
+            if (greeting != null) greeting.text = revolution ? "Timișoara, decembrie 1989" : romanian ? "Salutări din Timișoara!" : "Üdvözlet Temesvárról!";
+            var town = pastNote.Q<Label>(className: "past-note__stamp-town");
+            if (town != null) town.text = romanian ? "TIMIȘOARA" : "TEMESVÁR";
             pastNoteHide?.Pause();
             UIRouter.SetVisible(pastNote, true);
             // Intră de jos, după ce a apărut în pagină (altfel tranziția nu pornește).
@@ -712,6 +770,29 @@ namespace ThreeTimes.UI
         static TimeMode NearestMode(float t) =>
             t < 0.25f ? TimeMode.Past : t > 0.75f ? TimeMode.Future : TimeMode.Present;
 
+        // Punctul liliac de pe cursor (35%): 1989, în Trecut.
+        const float Stop1989 = 0.35f;
+        static bool Near1989(float t) => t >= 0.22f && t < 0.46f;
+        bool at1989, picking1989;
+
+        /// <summary>Mută butonul cursorului pe 1989 (sau înapoi la capătul Trecutului).</summary>
+        public void SetAt1989(bool on)
+        {
+            at1989 = on;
+            if (initialized && Mode == TimeMode.Past) SetKnob(on ? Stop1989 : StopOf(TimeMode.Past));
+        }
+
+        void Pick1989()
+        {
+            bool was = at1989;
+            at1989 = true;
+            picking1989 = true;
+            Select(TimeMode.Past);
+            picking1989 = false;
+            SetKnob(Stop1989);
+            if (!was) PastYearPicked?.Invoke(1989);
+        }
+
         void OnPointerDown(PointerDownEvent evt)
         {
             dragging = true;
@@ -729,8 +810,14 @@ namespace ThreeTimes.UI
         void OnPointerUp(PointerUpEvent evt)
         {
             if (!dragging) return;
-            var target = NearestMode(PointerToTrack(evt.position));
-            EndDrag(target); // întâi încheiem tragerea, ca PointerCaptureOut să nu o mai încheie a doua oară
+            float t = PointerToTrack(evt.position);
+            if (Near1989(t))
+            {
+                dragging = false;
+                knob.RemoveFromClassList("time-knob--dragging");
+                Pick1989();
+            }
+            else EndDrag(NearestMode(t)); // întâi încheiem tragerea, ca PointerCaptureOut să nu o mai încheie a doua oară
             if (slider.HasPointerCapture(evt.pointerId)) slider.ReleasePointer(evt.pointerId);
         }
 
@@ -753,6 +840,12 @@ namespace ThreeTimes.UI
 
         public void Select(TimeMode m)
         {
+            // Din 1989, „Trecut” (sau capătul din stânga al cursorului) duce înapoi la 1900.
+            if (at1989 && !picking1989)
+            {
+                at1989 = false;
+                PastYearPicked?.Invoke(1900);
+            }
             bool changed = m != Mode;
             ApplyMode(m);
             if (changed) ModeChanged?.Invoke(m);
@@ -763,7 +856,7 @@ namespace ThreeTimes.UI
             Mode = m;
             var look = Look(m);
 
-            SetKnob(StopOf(m));
+            SetKnob(m == TimeMode.Past && at1989 ? Stop1989 : StopOf(m));
             knob.EnableInClassList("knob--past", m == TimeMode.Past);
             knob.EnableInClassList("knob--present", m == TimeMode.Present);
             knob.EnableInClassList("knob--future", m == TimeMode.Future);

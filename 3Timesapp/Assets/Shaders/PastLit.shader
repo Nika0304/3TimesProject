@@ -58,6 +58,9 @@ Shader "ThreeTimes/PastLit"
                 float _Cull;
             CBUFFER_END
 
+            // Seara (PastNight, 0 = zi … 1 = noapte): ferestre luminate, lumina caldă a felinarelor jos pe ziduri.
+            float _PastNight;
+
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
             struct Varyings
             {
@@ -189,6 +192,24 @@ Shader "ThreeTimes/PastLit"
                     half fresnel = 0.25 + 0.75 * pow(1.0 - saturate(dot(n, view)), 3.0);
                     half3 sky = SampleSH(reflect(-view, n)) * 1.2;
                     color = lerp(color, sky, _Reflect * fresnel);
+                }
+
+                // ---------------- seara: zidurile mai întunecate, lumina caldă a felinarelor jos, ferestre aprinse
+                if (_PastNight > 0.01)
+                {
+                    half3 lampWarm = half3(1.0, 0.72, 0.42);
+                    color *= lerp(1.0, 0.55, _PastNight);
+                    // Felinarele de pe trotuar luminează doar partea de jos a zidurilor.
+                    half pool = (1.0 - saturate(pOS.y / 7.0)) * (wall ? 1.0 : 0.3);
+                    color += albedo * lampWarm * pool * 0.3 * _PastNight;
+                    if (_Reflect > 0.01)
+                    {
+                        // Doar o parte din ferestre sunt aprinse (lumină de lămpi, caldă), schimbându-se lin de la o
+                        // fereastră la alta: nu un zid întreg aprins.
+                        float lit = smoothstep(0.5, 0.68, Noise3(i.positionWS * 0.22 + 3.7));
+                        half flicker = 0.92 + 0.08 * sin(_Time.y * 1.7 + Hash3(floor(i.positionWS * 0.5)) * 6.28);
+                        color = lerp(color, lampWarm * 1.1 * flicker, lit * 0.85 * _PastNight);
+                    }
                 }
 
                 // Perspectiva aeriană: clădirile departe se pierd puțin în aerul pieței, ca cele reale din imaginea

@@ -16,6 +16,11 @@ namespace ThreeTimes.AR
     /// <item>la deschidere sticla se sparge, iar urmele ies din ea și se așază în cerc (BuildOpened).</item>
     /// </list>
     /// Totul e din particule, cu același material ca urmele.
+    ///
+    /// Viitorul (17 dec): sfera e „holografică”: două inele subțiri de lumină rece (cyan și violet) o înconjoară,
+    /// înclinate, rotindu-se încet în sensuri diferite. Capsula sigilată ține înăuntru o sămânță de lumină care
+    /// crește cu fiecare zi până la deschidere și cu fiecare om care trece pe lângă ea (CapsuleText.Growth): întâi un
+    /// fir, apoi frunze; la data deschiderii înflorește auriu.
     /// </summary>
     public class CapsuleVisual : MonoBehaviour
     {
@@ -25,6 +30,10 @@ namespace ThreeTimes.AR
         static readonly Color Mint = new Color(0.50f, 0.83f, 0.72f, 0.85f);
         static readonly Color Gold = new Color(0.97f, 0.78f, 0.33f, 0.9f);
         static readonly Color GoldRing = new Color(0.88f, 0.62f, 0.16f, 0.9f);
+        static readonly Color HoloCyan = new Color(0.45f, 0.86f, 1f, 0.7f);
+        static readonly Color HoloViolet = new Color(0.72f, 0.62f, 1f, 0.6f);
+        static readonly Color Sprout = new Color(0.62f, 0.95f, 0.82f, 0.9f);
+        static readonly Color Petal = new Color(1f, 0.86f, 0.48f, 0.95f);
 
         /// <summary>Atingerea se face pe o sferă puțin mai mare decât sticla.</summary>
         public const float TouchRadius = 0.36f;
@@ -33,12 +42,20 @@ namespace ThreeTimes.AR
 
         SavedTrace capsule;
         Material material;
-        Transform content, shell, core, motes, facing;
+        Transform content, shell, core, motes, facing, holoA, holoB, seed;
         ParticleSystem shellSystem;
         GameObject ring, highlight;
         bool ready, collecting, shattering;
         int shownItems;
+        float shownGrowth = -1f;
         float nextCheck, seedPhase;
+
+        /// <summary>O capsulă încă închisă a apărut în AR (poziția ei): FutureLook sună un ton.</summary>
+        public static event Action<Vector3> Appeared;
+        /// <summary>O capsulă se deschide chiar acum (sticla se sparge): FutureLook sună deschiderea.</summary>
+        public static event Action<Vector3> Opening;
+
+        void Start() => Appeared?.Invoke(transform.position);
 
         public static CapsuleVisual Build(SavedTrace capsule, Material material, Transform parent)
         {
@@ -79,10 +96,12 @@ namespace ThreeTimes.AR
                 TraceShapeBuilder.Emit(shellSystem, p, 0.018f + (float)rnd.NextDouble() * 0.012f, y < -0.3f ? GlassLow : Glass);
             }
 
-            // Lumina: un miez alb și un nor de puncte (mentă sau auriu), cu câteva scântei.
+            // Lumina: un miez alb și un nor de puncte (mentă sau auriu), cu câteva scântei. Când crește o sămânță
+            // înăuntru, lumina e mai mică (sămânța e povestea).
+            bool growing = !collecting;
             core = TraceShapeBuilder.CreateSystem("Light", content, material, out var coreSystem).transform;
-            TraceShapeBuilder.Emit(coreSystem, Vector3.zero, ready ? 0.12f : 0.10f, Color.white);
-            for (int i = 0; i < 40; i++)
+            TraceShapeBuilder.Emit(coreSystem, Vector3.zero, ready ? 0.12f : growing ? 0.06f : 0.10f, Color.white);
+            for (int i = 0; i < (growing && !ready ? 18 : 40); i++)
             {
                 var dir = UnityEngine.Random.onUnitSphere;
                 float dist = Mathf.Abs(Gauss(rnd)) * (ready ? 0.075f : 0.06f);
@@ -118,6 +137,87 @@ namespace ThreeTimes.AR
                 TraceShapeBuilder.Emit(rs, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (Radius + 0.08f), 0.017f, GoldRing);
             }
             ring.SetActive(ready);
+
+            // Inelele holografice, înclinate diferit, în jurul sticlei.
+            holoA = HoloRing("Holo A", HoloCyan, Radius + 0.05f, new Vector3(18f, 0f, 12f), 72, rnd);
+            holoB = HoloRing("Holo B", HoloViolet, Radius + 0.11f, new Vector3(-24f, 40f, -8f), 56, rnd);
+
+            // Sămânța care crește (capsula sigilată) și floarea (data a venit).
+            shownGrowth = CapsuleText.Growth(capsule);
+            if (growing) BuildSeed(shownGrowth, ready, rnd);
+        }
+
+        Transform HoloRing(string name, Color color, float radius, Vector3 tilt, int dots, System.Random rnd)
+        {
+            var pivot = new GameObject(name).transform;
+            pivot.SetParent(content, false);
+            pivot.localRotation = Quaternion.Euler(tilt);
+            var spin = TraceShapeBuilder.CreateSystem(name + " Dots", pivot, material, out var sys).transform;
+            for (int i = 0; i < dots; i++)
+            {
+                // Un inel punctat, cu o „bucată” mai luminoasă (ca un scaner care trece).
+                float a = i / (float)dots * Mathf.PI * 2f;
+                float bright = Mathf.Pow(Mathf.Max(0f, Mathf.Cos(a * 0.5f)), 6f);
+                var c = color;
+                c.a = Mathf.Lerp(color.a * 0.45f, 1f, bright);
+                float size = Mathf.Lerp(0.010f, 0.022f, bright) + (float)rnd.NextDouble() * 0.003f;
+                TraceShapeBuilder.Emit(sys, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius, size, c);
+            }
+            return spin;
+        }
+
+        /// <summary>
+        /// Sămânța: un punct luminos jos în sferă; cu creșterea (0..1) iese un fir, apoi perechi de frunze; la data
+        /// deschiderii, sus se deschide o floare aurie.
+        /// </summary>
+        void BuildSeed(float growth, bool bloom, System.Random rnd)
+        {
+            seed = TraceShapeBuilder.CreateSystem("Seed", content, material, out var sys).transform;
+            Vector3 root = new Vector3(0f, -Radius * 0.62f, 0f);
+            TraceShapeBuilder.Emit(sys, root, 0.045f, new Color(1f, 1f, 1f, 0.95f));
+            TraceShapeBuilder.Emit(sys, root, 0.09f, new Color(Sprout.r, Sprout.g, Sprout.b, 0.35f));
+
+            float height = Mathf.Lerp(0.03f, Radius * 1.15f, Mathf.SmoothStep(0f, 1f, growth));
+            int steps = Mathf.Max(3, Mathf.RoundToInt(height / 0.012f));
+            Vector3 top = root;
+            for (int i = 1; i <= steps; i++)
+            {
+                float u = i / (float)steps;
+                top = root + new Vector3(Mathf.Sin(u * 2.4f) * 0.025f * u, height * u, 0f);
+                TraceShapeBuilder.Emit(sys, top, Mathf.Lerp(0.016f, 0.010f, u), Sprout);
+            }
+
+            // Frunze: câte o pereche la fiecare sfert de creștere.
+            int pairs = Mathf.Clamp(Mathf.FloorToInt(growth * 4f), 0, 4);
+            for (int k = 0; k < pairs; k++)
+            {
+                float u = (k + 1) / 5f;
+                Vector3 at = root + new Vector3(Mathf.Sin(u * 2.4f) * 0.025f * u, height * u, 0f);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float len = Mathf.Lerp(0.05f, 0.08f, (float)rnd.NextDouble()) * Mathf.Lerp(1f, 0.7f, u);
+                    for (int j = 1; j <= 6; j++)
+                    {
+                        float v = j / 6f;
+                        var p = at + new Vector3(side * len * v, Mathf.Sin(v * Mathf.PI) * 0.018f + v * 0.02f, side * 0.01f * v);
+                        TraceShapeBuilder.Emit(sys, p, 0.012f * (1f - v * 0.4f), Sprout);
+                    }
+                }
+            }
+
+            if (!bloom) return;
+            // Floarea: petale aurii în jurul vârfului, cu miezul alb.
+            TraceShapeBuilder.Emit(sys, top, 0.05f, Color.white);
+            for (int petal = 0; petal < 6; petal++)
+            {
+                float a = petal / 6f * Mathf.PI * 2f;
+                var dir = new Vector3(Mathf.Cos(a), 0.35f, Mathf.Sin(a)).normalized;
+                for (int j = 1; j <= 5; j++)
+                {
+                    float v = j / 5f;
+                    TraceShapeBuilder.Emit(sys, top + dir * (0.075f * v), 0.026f * (1f - v * 0.45f), Petal);
+                }
+            }
         }
 
         static float Gauss(System.Random r)
@@ -147,6 +247,9 @@ namespace ThreeTimes.AR
                 if (away.sqrMagnitude > 0.0001f) facing.rotation = Quaternion.LookRotation(away, Vector3.up);
             }
             if (ready) ring.transform.Rotate(0f, 0f, 25f * Time.deltaTime, Space.Self);
+            if (holoA != null) holoA.Rotate(0f, 22f * Time.deltaTime, 0f, Space.Self);
+            if (holoB != null) holoB.Rotate(0f, -15f * Time.deltaTime, 0f, Space.Self);
+            if (seed != null) seed.localRotation = Quaternion.Euler(0f, t * 12f, Mathf.Sin(t * 0.7f) * 3f);
 
             // Starea se poate schimba cât stăm lângă ea (a venit data, s-a sigilat, s-a mai pus o urmă).
             if (Time.time >= nextCheck)
@@ -154,7 +257,9 @@ namespace ThreeTimes.AR
                 nextCheck = Time.time + 1f;
                 bool nowReady = CapsuleText.IsReady(capsule);
                 bool nowCollecting = capsule.collecting && !nowReady;
-                if (nowReady != ready || nowCollecting != collecting || (collecting && capsule.itemCount != shownItems))
+                // Sămânța crește încet: o refacem când a crescut vizibil (zilele trec, au mai trecut oameni).
+                bool grown = !collecting && Mathf.Abs(CapsuleText.Growth(capsule) - shownGrowth) > 0.04f;
+                if (nowReady != ready || nowCollecting != collecting || (collecting && capsule.itemCount != shownItems) || grown)
                     Rebuild();
             }
         }
@@ -167,6 +272,7 @@ namespace ThreeTimes.AR
         {
             if (shattering) return;
             shattering = true;
+            Opening?.Invoke(transform.position);
             StartCoroutine(ShatterRoutine(halfway, destroyWhenDone));
         }
 
@@ -174,6 +280,9 @@ namespace ThreeTimes.AR
         {
             ring.SetActive(false);
             highlight.SetActive(false);
+            if (holoA != null) holoA.parent.gameObject.SetActive(false);
+            if (holoB != null) holoB.parent.gameObject.SetActive(false);
+            if (seed != null) seed.gameObject.SetActive(false);
             shellSystem.Clear();
             motes.gameObject.SetActive(false);
 

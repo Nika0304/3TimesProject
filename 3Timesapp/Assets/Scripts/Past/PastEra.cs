@@ -76,6 +76,23 @@ namespace ThreeTimes.Past
 
         readonly List<Entry> entries = new List<Entry>();
 
+        /// <summary>Câte palate are piața (PalaceCatalog.Palaces, în aceeași ordine).</summary>
+        public int PalaceCount => entries.Count;
+
+        /// <summary>
+        /// Ancora palatului cu numărul dat, dacă palatul se vede acum (altfel null); reveal = cât s-a construit (0..1).
+        /// Oamenii de pe trotuar (Promenade1900) apar abia după ce palatul e gata.
+        /// </summary>
+        public Transform PalaceShown(int index, out float reveal)
+        {
+            reveal = 0f;
+            if (index < 0 || index >= entries.Count) return null;
+            var e = entries[index];
+            if (e.View == null || e.Anchor == null || !e.View.gameObject.activeInHierarchy) return null;
+            reveal = e.Reveal;
+            return e.Anchor.transform;
+        }
+
         // Catedrala: trei momente (temelia 1936, schelele 1938, sfințirea 1946) și „cerul pictat” peste cea de azi.
         const int CathedralId = -1;
         GameObject cathedralAnchor, cathedralMask;
@@ -108,7 +125,11 @@ namespace ThreeTimes.Past
                 CathedralBuilder.Build(CathedralPhase.Scaffold),
                 CathedralBuilder.Build(CathedralPhase.Complete),
             };
-            if (mainView != null) mainView.YearTapped += BackToStart;
+            if (mainView != null)
+            {
+                mainView.YearTapped += BackToStart;
+                mainView.PastYearPicked += OnPastYearPicked;
+            }
             if (arCamera == null) arCamera = Camera.main;
             AnchorStand.Tracker = tracker;
             AnchorStand.Cam = arCamera;
@@ -116,7 +137,11 @@ namespace ThreeTimes.Past
 
         void OnDestroy()
         {
-            if (mainView != null) mainView.YearTapped -= BackToStart;
+            if (mainView != null)
+            {
+                mainView.YearTapped -= BackToStart;
+                mainView.PastYearPicked -= OnPastYearPicked;
+            }
         }
 
         void Update()
@@ -131,11 +156,14 @@ namespace ThreeTimes.Past
             bool on = past.Active;
             if (on && !active)
             {
-                // Trecerea în timp (PastTransition) derulează anul până la 1900.
+                // Trecerea în timp (PastTransition) derulează anul până la 1900 (sau până la 1989, dacă de acolo s-a cerut).
                 active = true;
                 Year = startYear;
                 if (mainView != null) mainView.SetPastEra(true);
                 focus = handled = int.MinValue;
+                // Textele și alinierea comună corectate din admin (dacă serverul răspunde).
+                StartCoroutine(PastContent.Refresh());
+                if (pending1989) StartCoroutine(Enter1989Soon());
             }
             else if (!on && active)
             {
@@ -144,7 +172,7 @@ namespace ThreeTimes.Past
                 foreach (var e in entries) Show(e, false);
                 ShowCathedral(-1);
                 cathedralStage = 0;
-                past.OperaHidden = false;
+                past.OperaHidden = pending1989;
                 for (int i = 0; i < emptyNoteShown.Length; i++) emptyNoteShown[i] = false;
                 foreach (var e in entries) e.NoteShown = false;
             }
@@ -153,6 +181,13 @@ namespace ThreeTimes.Past
             if (!resolving && Time.realtimeSinceStartup >= nextResolve && NeedsAnchors())
                 StartCoroutine(ResolveAll());
 
+            if (Year == Revolution1989.Year)
+            {
+                // În 1989 clădirile sunt cele de azi (cele reale): fără suprapuneri; scena e în Revolution1989.
+                foreach (var e in entries) Show(e, false);
+                ShowCathedral(-1);
+                return;
+            }
             foreach (var e in entries) Show(e, e.Anchor != null && e.Spec.Year <= Year);
             CathedralSequence();
             ShowCathedral(cathedralAnchor == null ? -1 : Year >= 1946 ? 2 : Year >= 1938 ? 1 : Year >= 1936 ? 0 : -1);
@@ -259,9 +294,72 @@ namespace ThreeTimes.Past
             if (transition != null) transition.Pulse(0.55f);
         }
 
+        // ---------------------------------------------------------------- 1989
+
+        bool pending1989;
+
+        /// <summary>Ancora Catedralei (pentru lumânările din 1989).</summary>
+        public GameObject CathedralAnchor => cathedralAnchor;
+
+        /// <summary>O notiță venită din altă parte (scena din 1989).</summary>
+        public void ShowNote(string title, string text, float seconds) => Note(title, text, seconds);
+
+        /// <summary>O notiță cu alt an pe ștampilă (clădirea Electro, 1976; MECIPT-1, 1961).</summary>
+        public void ShowNoteAt(string title, int year, string text, float seconds) => Note(title, text, seconds, year);
+
+        /// <summary>Materialele fațadelor (aceleași ca la Operă și la palate), pentru celelalte locuri ale Trecutului.</summary>
+        public Material[] BodyMaterials => bodyMaterials;
+
+        /// <summary>Cursorul timpului: 1989 (punctul liliac) sau înapoi la 1900.</summary>
+        void OnPastYearPicked(int year)
+        {
+            if (year == Revolution1989.Year)
+            {
+                pending1989 = true;
+                if (past != null) past.OperaHidden = true;   // nu mai construim Opera din 1900
+                if (active) Enter1989();
+            }
+            else
+            {
+                pending1989 = false;
+                if (active && Year == Revolution1989.Year) BackToStart();
+                else if (!active && past != null) past.OperaHidden = false;
+            }
+        }
+
+        IEnumerator Enter1989Soon()
+        {
+            // Lăsăm întâi trecerea în timp să pornească (ea derulează spre 1900), apoi o îndreptăm spre 1989.
+            yield return null;
+            if (active && pending1989) Enter1989(System.DateTime.Now.Year);
+        }
+
+        void Enter1989(int from = 0)
+        {
+            if (Year == Revolution1989.Year) return;
+            if (mainView != null) mainView.RollYear(from != 0 ? from : Year, Revolution1989.Year, rollSeconds);
+            TestLog.Add($"Trecut: {Year} → {Revolution1989.Year}");
+            Year = Revolution1989.Year;
+            past.OperaHidden = true;
+            cathedralStage = 0;
+            handled = focus = int.MinValue;
+            if (transition != null) transition.Pulse(0.6f);
+            StartCoroutine(Note1989());
+        }
+
+        IEnumerator Note1989()
+        {
+            yield return new WaitForSecondsRealtime(rollSeconds + 0.6f);
+            if (active && Year == Revolution1989.Year)
+                Note(Revolution1989.OperaTitle, Revolution1989.OperaNote, noteSeconds + 3f);
+        }
+
         void BackToStart()
         {
             if (!active || Year == startYear) return;
+            bool from1989 = Year == Revolution1989.Year;
+            pending1989 = false;
+            if (from1989 && mainView != null) mainView.SetAt1989(false);
             if (mainView != null) mainView.RollYear(Year, startYear, rollSeconds);
             Year = startYear;
             handled = int.MinValue;
@@ -277,14 +375,21 @@ namespace ThreeTimes.Past
         public string LastNoteTitle { get; private set; }
         public int LastNoteYear { get; private set; }
         public string LastNoteText { get; private set; }
+        /// <summary>Ultima notiță a Catedralei a avut și povestea Operei arse în 1920.</summary>
+        public bool LastNoteWithOpera1920 { get; private set; }
+        bool withOpera1920;
 
-        void Note(string title, string text, float seconds)
+        void Note(string title, string text, float seconds, int year = 0)
         {
+            if (year == 0) year = Year;
+            if (title != "Catedrala Mitropolitană") text = PastContent.Note(title, text);   // Catedrala: în CathedralNote
             LastNoteTitle = title;
-            LastNoteYear = Year;
+            LastNoteYear = year;
             LastNoteText = text;
-            NoteShown?.Invoke(title, Year, text);
-            if (mainView != null) mainView.ShowPostcard(title, Year, text, seconds);
+            LastNoteWithOpera1920 = withOpera1920;
+            withOpera1920 = false;
+            NoteShown?.Invoke(title, year, text);
+            if (mainView != null) mainView.ShowPostcard(title, year, text, seconds);
             else if (router != null) router.Toast(text, seconds);
         }
 
@@ -338,10 +443,12 @@ namespace ThreeTimes.Past
 
         void CathedralNote(string text)
         {
+            text = PastContent.Note(PastContent.KeyFor("Catedrala Mitropolitană", Year), text);
             if (operaNotePending)
             {
-                text += CathedralData.NoteOpera1920;
+                text = text.TrimEnd() + " " + PastContent.Note("Opera 1920", CathedralData.NoteOpera1920).Trim();
                 operaNotePending = false;
+                withOpera1920 = true;
             }
             Note("Catedrala Mitropolitană", text, cathedralStage == 0 ? noteSeconds : cathedralMomentSeconds);
         }
@@ -537,7 +644,7 @@ namespace ThreeTimes.Past
                     break;
                 }
                 if (raw == null) continue;
-                if (e.Anchor == null) e.Anchor = AnchorStand.Create(e.Spec.Name + " (ancoră)", raw, fix, fallback).gameObject;
+                if (e.Anchor == null) e.Anchor = AnchorStand.Create(e.Spec.Name + " (ancoră)", raw, fix, fallback, e.Spec.Name).gameObject;
                 else e.Anchor.GetComponent<AnchorStand>().Replace(raw, fix, fallback);
             }
             if (tracker.Running && tracker.Fix.HasValue && (cathedralAnchor == null || Better(cathedralAnchor, tracker.Fix.Value)))
@@ -549,7 +656,7 @@ namespace ThreeTimes.Past
                 if (!tracker.Running) { if (raw != null) Destroy(raw); }
                 else if (raw != null)
                 {
-                    if (cathedralAnchor == null) cathedralAnchor = AnchorStand.Create("Catedrala (ancoră)", raw, fix, fallback).gameObject;
+                    if (cathedralAnchor == null) cathedralAnchor = AnchorStand.Create("Catedrala (ancoră)", raw, fix, fallback, "Catedrala").gameObject;
                     else cathedralAnchor.GetComponent<AnchorStand>().Replace(raw, fix, fallback);
                 }
             }

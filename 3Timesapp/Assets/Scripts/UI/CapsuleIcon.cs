@@ -122,6 +122,36 @@ namespace ThreeTimes.UI
             return (local.Date - RomaniaTime.Today).TotalDays <= 31 ? until : RomaniaTime.DateText(local);
         }
 
+        /// <summary>
+        /// Capsula care crește (0..1): sămânța din capsula sigilată crește cu fiecare zi până la deschidere și cu fiecare
+        /// om care trece pe lângă ea (server: o vizită pe zi de telefon). La deschidere înflorește (1).
+        /// </summary>
+        public static float Growth(SavedTrace c)
+        {
+            if (IsReady(c)) return 1f;
+            float time = 0f;
+            if (RomaniaTime.TryParseUtc(c.unlockAt, out var at) && RomaniaTime.TryParseUtc(c.createdAt, out var from))
+            {
+                double total = (at - from).TotalSeconds;
+                if (total > 1) time = (float)Math.Max(0, Math.Min(1, (TestClock.UtcNow - from).TotalSeconds / total));
+            }
+            float people = Math.Min(1f, c.visitors / 15f);
+            return Math.Max(0f, Math.Min(1f, 0.1f + 0.65f * time + 0.25f * people));
+        }
+
+        /// <summary>Numărătoarea din card: „12 zile, 04:31:08”, „04:31:08”, sau null dacă a venit data.</summary>
+        public static string Countdown(SavedTrace c)
+        {
+            if (!RomaniaTime.TryParseUtc(c.unlockAt, out var at)) return null;
+            var left = at - TestClock.UtcNow;
+            if (left.TotalSeconds <= 0) return null;
+            int days = (int)left.TotalDays;
+            string clock = $"{left.Hours:00}:{left.Minutes:00}:{left.Seconds:00}";
+            if (days == 0) return clock;
+            string word = days == 1 ? "o zi" : days < 20 ? $"{days} zile" : $"{days} de zile";
+            return $"{word}, {clock}";
+        }
+
         /// <summary>La atingerea unei capsule încă închise: „Capsula se deschide pe 1 ianuarie 2027 (peste 37 de zile).”</summary>
         public static string NotYet(SavedTrace c) => $"Capsula se deschide {When(c)}.";
 

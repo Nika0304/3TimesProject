@@ -49,7 +49,8 @@ public class CapsuleRepository {
             (SELECT min(o.opened_at) FROM capsule_open o WHERE o.capsule_id = c.id AND %2$s) AS opened_at,
             (c.sealed_at IS NULL AND CAST(:now AS timestamptz) < c.created_at + INTERVAL '7 days'
              AND CAST(:now AS timestamptz) < c.unlock_at
-             AND (SELECT count(*) FROM capsule_item i WHERE i.capsule_id = c.id) < %3$d) AS collecting
+             AND (SELECT count(*) FROM capsule_item i WHERE i.capsule_id = c.id) < %3$d) AS collecting,
+            (SELECT count(DISTINCT v.visitor_hash) FROM capsule_visit v WHERE v.capsule_id = c.id) AS visitors
             """.formatted(mine("i"), OPENED_BY_ME, CapsuleDtos.MAX_ITEMS);
 
     private static final String ITEM_COLUMNS = """
@@ -154,6 +155,18 @@ public class CapsuleRepository {
                 .addValue("type", contentType)
                 .addValue("size", data.length)
                 .addValue("data", data));
+    }
+
+    /** Cineva a trecut pe lângă capsulă (o dată pe zi de telefon): capsula sigilată crește. */
+    public void recordVisit(UUID id, String device) {
+        jdbc.update("""
+                INSERT INTO capsule_visit (capsule_id, visitor_hash, day)
+                VALUES (:id, :device, CAST((CAST(:now AS timestamptz) AT TIME ZONE 'Europe/Bucharest') AS date))
+                ON CONFLICT DO NOTHING
+                """, new MapSqlParameterSource()
+                .addValue("id", id)
+                .addValue("device", device, Types.CHAR)
+                .addValue("now", TestClock.nowForSql()));
     }
 
     public void seal(UUID id) {
@@ -323,6 +336,7 @@ public class CapsuleRepository {
                 rs.getInt("item_count"),
                 rs.getInt("my_items"),
                 CapsuleDtos.MAX_ITEMS,
+                rs.getInt("visitors"),
                 openedAt == null ? null : iso(openedAt),
                 List.of());
         return new Stored(view, owner, user);

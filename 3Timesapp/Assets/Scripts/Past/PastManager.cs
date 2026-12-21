@@ -71,6 +71,19 @@ namespace ThreeTimes.Past
         public const float BuildSpan = 50f;
         /// <summary>Ancora fațadei, sau null.</summary>
         public Transform Anchor => anchor != null ? anchor.transform : null;
+
+        /// <summary>Unde stau Opera din 1900 și piața din 1989: ancora plus corectura de aliniere („Opera”).</summary>
+        public Transform AlignRoot => alignRoot;
+        public const string AlignId = "Opera";
+        Transform alignRoot;
+
+        void ApplyAlign()
+        {
+            if (alignRoot == null) return;
+            var o = AlignStore.Get(AlignId);
+            alignRoot.localPosition = new Vector3(o.x, o.y, o.z);
+            alignRoot.localRotation = Quaternion.Euler(0f, o.w, 0f);
+        }
         /// <summary>Scara fațadei față de model.</summary>
         public float Scale => scale;
         bool resolving;
@@ -105,7 +118,8 @@ namespace ThreeTimes.Past
             if (distance > visibleRadius)
             {
                 Show(false);
-                if (!farHintShown)
+                // Lângă clădirea Electro (sau cu MECIPT-1 în sală) Trecutul e acolo: fără mesajul despre Operă.
+                if (!farHintShown && !PastPlaces.NearUpt && !PastPlaces.Any)
                 {
                     farHintShown = true;
                     router.Toast("Opera din 1900 se vede în Piața Victoriei, în fața Operei. " +
@@ -129,6 +143,7 @@ namespace ThreeTimes.Past
                 return;
             }
             Active = true;
+            ApplyAlign();
             Show(!OperaHidden);
         }
 
@@ -171,7 +186,11 @@ namespace ThreeTimes.Past
             }
 
             anchor = result;
-            facade = Instantiate(facadePrefab, anchor.transform);
+            // Între ancoră și fațadă: corectura de aliniere făcută pe loc (PastAlign); și mulțimea din 1989 stă aici.
+            alignRoot = new GameObject("Aliniere Opera").transform;
+            alignRoot.SetParent(anchor.transform, false);
+            ApplyAlign();
+            facade = Instantiate(facadePrefab, alignRoot);
             facade.name = "Fatada Opera 1900";
             facade.transform.localPosition = Vector3.zero;
             facade.transform.localRotation = Quaternion.identity;
@@ -219,7 +238,7 @@ namespace ThreeTimes.Past
             farHintShown = waitHintShown = false;
         }
 
-        static float Distance(double lat1, double lon1, double lat2, double lon2)
+        public static float Distance(double lat1, double lon1, double lat2, double lon2)
         {
             double dLat = (lat2 - lat1) * Mathf.Deg2Rad, dLon = (lon2 - lon1) * Mathf.Deg2Rad;
             double a = System.Math.Sin(dLat / 2) * System.Math.Sin(dLat / 2) +

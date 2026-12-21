@@ -66,11 +66,12 @@ namespace ThreeTimes.Past
 
         void Update()
         {
-            bool visible = past != null && past.Active;
+            // Trecutul se vede în piață sau în celelalte locuri (clădirea Electro, MECIPT-1).
+            bool visible = (past != null && past.Active) || PastPlaces.Any;
             if (visible && !wasVisible) Begin();
             wasVisible = visible;
             // Praful auriu ține cât se construiește fațada, oricât ar întârzia ancora (nu doar în primele secunde).
-            if (visible && past.FacadeVisible) EmitDust();
+            if (visible && past != null && past.FacadeVisible) EmitDust();
 
             // Sunetul de proiector, în surdină, doar cât ține trecerea în timp; apoi se stinge încet.
             if (loopSource != null && loopSource.clip != null)
@@ -146,7 +147,8 @@ namespace ThreeTimes.Past
         {
             startedAt = Time.realtimeSinceStartup;
             dustBudget = 0f;
-            if (mainView != null) mainView.RollYear(DateTime.Now.Year, pastYear, rollSeconds);
+            int target = past != null && past.Active ? pastYear : PastPlaces.Any ? PastPlaces.Year : pastYear;
+            if (mainView != null) mainView.RollYear(DateTime.Now.Year, target, rollSeconds);
             if (startSource != null && projectorStart != null) startSource.PlayOneShot(projectorStart, startVolume);
             if (loopSource != null && projectorLoop != null && !loopSource.isPlaying)
             {

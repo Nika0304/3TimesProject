@@ -98,15 +98,17 @@ namespace ThreeTimes.Past
         /// <summary>Povestea locului unde ești acum: ultima notiță arătată, altfel Opera din 1900.</summary>
         GuideTexts.Story CurrentStory()
         {
-            if (era != null && !string.IsNullOrEmpty(era.LastNoteTitle) && era.Year == era.LastNoteYear)
-                return GuideTexts.For(era.LastNoteTitle, era.LastNoteYear, era.LastNoteText);
-            return GuideTexts.Intro;
+            if (era != null && !string.IsNullOrEmpty(era.LastNoteTitle) && (era.Year == era.LastNoteYear || PastPlaces.Any))
+                return GuideTexts.WithAdminTexts(
+                    GuideTexts.For(era.LastNoteTitle, era.LastNoteYear, era.LastNoteText, era.LastNoteWithOpera1920));
+            return GuideTexts.WithAdminTexts(GuideTexts.Intro);
         }
 
         void OnNote(string title, int year, string text)
         {
             if (!on) return;
-            var story = GuideTexts.For(title, year, text);
+            var story = GuideTexts.WithAdminTexts(
+                GuideTexts.For(title, year, text, era != null && era.LastNoteWithOpera1920));
             // Momentele Catedralei vin unul după altul: nu tăiem povestea începută, o punem la rând.
             if (voice.Speaking && title == "Catedrala Mitropolitană") pending = story;
             else
@@ -120,7 +122,7 @@ namespace ThreeTimes.Past
         {
             if (!on) return;
             // Ieșind din Trecut, ghidul tace.
-            if (past != null && !past.Active) { TurnOff(); return; }
+            if (past != null && !past.Active && !PastPlaces.Any) { TurnOff(); return; }
             if (pending.HasValue && !voice.Speaking)
             {
                 voice.Tell(pending.Value);

@@ -42,7 +42,13 @@ namespace ThreeTimes.UI
 
         readonly VisualElement screen, viewport, tileLayer, markerLayer, me, card, cardShapeHolder;
         readonly Label status, cardTitle, cardKind, cardDistance, cardHint;
-        readonly Button cardOpen, tabAll, tabMine, cardPrev, cardNext;
+        readonly Button cardOpen, tabAll, tabMine, tabMood, tabDreams, cardPrev, cardNext;
+        readonly MapDreams dreams;
+        readonly VisualElement tabs;
+        readonly MapMood mood;
+        readonly RouteGuide routeGuide;
+        /// <summary>Harta s-a închis după un traseu (se revine la lista traseelor).</summary>
+        public event Action RouteClosed;
         readonly VisualElement cardNav, groupPanel, groupGrid;
         readonly Label cardIndexLabel, groupTitle;
 
@@ -104,6 +110,68 @@ namespace ThreeTimes.UI
         IVisualElementScheduledItem tick;
 
         public bool IsOpen { get; private set; }
+        /// <summary>„Trasee” de pe hartă.</summary>
+        public event Action RoutesRequested;
+        /// <summary>„Pornește traseul” / „Prin cameră”: harta se închide și mergem pe cameră (traseul rămâne pornit).</summary>
+        public event Action RouteWalkStarted;
+
+        /// <summary>Harta cu un traseu ghidat: drumul animat, opririle, cardul traseului.</summary>
+        public void OpenRoute(RouteSpec r)
+        {
+            Open();
+            SetMood(false);
+            SetDreams(false);
+            markerLayer.Clear();
+            markers.Clear();
+            UIRouter.SetVisible(tabs, false);
+            UIRouter.SetVisible(markerLayer, false);
+            bool resume = routeGuide.IsWalking(r);
+            if (!resume) routeGuide.Open(r);
+            // Încadrăm tot drumul.
+            double minLat = double.MaxValue, maxLat = double.MinValue, minLng = double.MaxValue, maxLng = double.MinValue;
+            for (int i = 0; i + 1 < r.Path.Length; i += 2)
+            {
+                minLat = Math.Min(minLat, r.Path[i]); maxLat = Math.Max(maxLat, r.Path[i]);
+                minLng = Math.Min(minLng, r.Path[i + 1]); maxLng = Math.Max(maxLng, r.Path[i + 1]);
+            }
+            centerLat = (minLat + maxLat) / 2.0 - (maxLat - minLat) * 0.18;   // puțin mai sus: jos e cardul
+            centerLng = (minLng + maxLng) / 2.0;
+            float w = viewport.layout.width, h = viewport.layout.height;
+            if (float.IsNaN(w) || w <= 0f) { w = 390f; h = 844f; }
+            int z = MaxDataZoom;
+            while (z > MinZoom && (LngToX(maxLng, z) - LngToX(minLng, z) > w * 0.8 || LatToY(minLat, z) - LatToY(maxLat, z) > h * 0.45)) z--;
+            zoom = z;
+            userMoved = true;
+            followMe = false;
+            ClearTileElements();
+            Layout();
+        }
+
+        /// <summary>Fila „Visat”: cele mai dorite schimbări din Orașul visat.</summary>
+        void SetDreams(bool on)
+        {
+            if (on == dreams.Active) return;
+            if (on && mineMode) SetMineMode(false);
+            if (on && mood.Active) SetMood(false);
+            HideCard();
+            HideGroupPanel();
+            UIRouter.SetVisible(markerLayer, !on);
+            dreams.Show(on);
+            UpdateTabs();
+            Layout();
+        }
+
+        void SetMood(bool on)
+        {
+            if (on == mood.Active) return;
+            if (on && mineMode) SetMineMode(false);
+            if (on && dreams.Active) SetDreams(false);
+            HideCard();
+            HideGroupPanel();
+            UIRouter.SetVisible(markerLayer, !on);
+            mood.Show(on, centerLat, centerLng);
+            UpdateTabs();
+        }
 
         public MapScreenView(VisualElement root, UIRouter router, MonoBehaviour host, GeospatialTracker tracker,
                              Action<double, double, float, Action<List<SavedTrace>>> loadTraces,
@@ -143,7 +211,18 @@ namespace ThreeTimes.UI
             cardNext.clicked += () => StepCard(1);
             tabAll = root.Q<Button>("map-tab-all");
             tabMine = root.Q<Button>("map-tab-mine");
-            tabAll.clicked += () => SetMineMode(false);
+            tabMood = root.Q<Button>("map-tab-mood");
+            tabs = root.Q(className: "map-tabs");
+            mood = new MapMood(root, host, router, Layout);
+            routeGuide = new RouteGuide(root, router, Layout);
+            routeGuide.WalkStarted += () => RouteWalkStarted?.Invoke();
+            tabDreams = root.Q<Button>("map-tab-dreams");
+            dreams = new MapDreams(root, host, Layout);
+            if (tabDreams != null) tabDreams.clicked += () => SetDreams(true);
+            tabAll.clicked += () => { SetMood(false); SetDreams(false); SetMineMode(false); };
+            if (tabMood != null) tabMood.clicked += () => SetMood(true);
+            var routesButton = root.Q<Button>("map-routes");
+            if (routesButton != null) routesButton.clicked += () => RoutesRequested?.Invoke();
             tabMine.clicked += () =>
             {
                 if (!AccountSession.IsSignedIn)
@@ -156,6 +235,8 @@ namespace ThreeTimes.UI
                     router.Toast("„Harta mea” are nevoie de server: pune adresa lui în Meniu, la „Server”.", 4f);
                     return;
                 }
+                SetMood(false);
+                SetDreams(false);
                 SetMineMode(true);
             };
 
@@ -215,6 +296,10 @@ namespace ThreeTimes.UI
             }
             mineMode = false;
             hasMineBounds = false;
+            if (mood.Active) mood.Show(false, 0, 0);
+            if (dreams.Active) dreams.Show(false);
+            UIRouter.SetVisible(markerLayer, true);
+            UIRouter.SetVisible(tabs, true);
             UpdateTabs();
             fetchedOnce = false; // la redeschidere, urmele din jur se cer din nou (pot fi altele)
             UIRouter.SetVisible(screen, true);
@@ -234,7 +319,14 @@ namespace ThreeTimes.UI
             phone.Stop();
             HideCard();
             HideGroupPanel();
+            if (mood.Active) mood.Show(false, 0, 0);
+            if (dreams.Active) dreams.Show(false);
+            // Pe traseu, harta doar se ascunde: mergi mai departe prin cameră.
+            bool keep = routeGuide.OnRoute;
+            bool hadRoute = routeGuide.Active && !keep;
+            if (!keep) routeGuide.Close();
             UIRouter.SetVisible(screen, false);
+            if (hadRoute) RouteClosed?.Invoke();
         }
 
         /// <summary>Butonul „Înapoi” de pe Android: întâi închide previzualizarea, apoi harta.</summary>
@@ -270,6 +362,7 @@ namespace ThreeTimes.UI
                 else if (phone.PermissionDenied) status.text = "Fără acces la locație, harta nu știe unde ești.";
             }
 
+            if (hasMe && routeGuide.Active) routeGuide.SetMe(meLat, meLng);
             if (hasMe && followMe && !dragging)
             {
                 centerLat = meLat;
@@ -383,6 +476,12 @@ namespace ThreeTimes.UI
             LayoutTiles(left, top, w, h);
 
             LayoutMarkers(left, top, w, h);
+
+            Func<double, double, Vector2> project = (lat, lng) =>
+                new Vector2((float)(LngToX(lng, zoom) - left), (float)(LatToY(lat, zoom) - top));
+            mood.Layout(project, MetersPerUnit, w, h);
+            dreams.Layout(project, w, h);
+            routeGuide.Layout(project);
 
             UIRouter.SetVisible(me, hasMe);
             if (hasMe) Place(me, LngToX(meLng, zoom) - left, LatToY(meLat, zoom) - top, w, h);
@@ -588,7 +687,7 @@ namespace ThreeTimes.UI
         /// <summary>Cere urmele din zona vizibilă când harta s-a mutat destul sau s-a micșorat.</summary>
         void MaybeFetch()
         {
-            if (mineMode || fetching || dragging) return;
+            if (mineMode || fetching || dragging || mood.Active || dreams.Active || routeGuide.Active) return;
             float w = viewport.layout.width, h = viewport.layout.height;
             if (float.IsNaN(w) || w <= 0f) return;
 
@@ -637,7 +736,9 @@ namespace ThreeTimes.UI
 
         void UpdateTabs()
         {
-            tabAll.EnableInClassList("seg--active", !mineMode);
+            tabAll.EnableInClassList("seg--active", !mineMode && !mood.Active && !dreams.Active);
+            tabMood?.EnableInClassList("seg--active", mood.Active);
+            tabDreams?.EnableInClassList("seg--active", dreams.Active);
             tabMine.EnableInClassList("seg--active", mineMode);
         }
 
@@ -985,8 +1086,24 @@ namespace ThreeTimes.UI
             }
             lastTapTime = now;
 
-            // Atingere: cel mai apropiat semn de deget, dacă e destul de aproape.
             Vector2 tap = evt.localPosition;
+            if (dreams.Active)
+            {
+                dreams.Tap(tap);
+                return;
+            }
+            if (routeGuide.Active || mood.Active)
+            {
+                if (routeGuide.Active)
+                {
+                    float w = viewport.layout.width, h = viewport.layout.height;
+                    double left = LngToX(centerLng, zoom) - w / 2.0, top = LatToY(centerLat, zoom) - h / 2.0;
+                    routeGuide.Tap(tap, (lat, lng) => new Vector2((float)(LngToX(lng, zoom) - left), (float)(LatToY(lat, zoom) - top)));
+                }
+                return;
+            }
+
+            // Atingere: cel mai apropiat semn de deget, dacă e destul de aproape.
             Marker best = null;
             float bestDistance = TapRadius;
             foreach (var m in markers)

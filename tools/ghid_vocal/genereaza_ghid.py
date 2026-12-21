@@ -29,6 +29,8 @@ import urllib.request
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TEXTS = os.path.join(ROOT, "3Timesapp", "Assets", "Scripts", "Past", "GuideTexts.cs")
+# Poveștile traseelor ghidate (aceeași regulă: numele constantei = numele fișierului audio).
+ROUTE_TEXTS = os.path.join(ROOT, "3Timesapp", "Assets", "Scripts", "Past", "RouteTexts.cs")
 OUT = os.path.join(ROOT, "3Timesapp", "Assets", "Resources", "Guide")
 SAMPLES = os.path.join(ROOT, "_teste", "voci")
 ENV = os.path.join(ROOT, "backend", ".env")
@@ -58,6 +60,9 @@ def read_key():
 def read_texts():
     with open(TEXTS, encoding="utf-8") as f:
         src = f.read()
+    if os.path.exists(ROUTE_TEXTS):
+        with open(ROUTE_TEXTS, encoding="utf-8") as f:
+            src += "\n" + f.read()
     texts = {}
     for m in re.finditer(r'public const string (\w+)\s*=\s*((?:"(?:[^"\\]|\\.)*"\s*\+?\s*)+);', src):
         parts = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2))

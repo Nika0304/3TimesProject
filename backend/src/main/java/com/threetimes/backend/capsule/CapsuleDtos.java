@@ -60,13 +60,14 @@ public final class CapsuleDtos {
             int itemCount,
             int myItems,
             int maxItems,
+            int visitors,              // câți oameni au trecut pe lângă ea (capsula care crește)
             String openedAt,           // când am deschis-o eu (ISO 8601), sau null
             List<TraceView> items      // gol cât e sigilată pentru mine
     ) {
         CapsuleView withItems(List<TraceView> list) {
             return new CapsuleView(id, kind, latitude, longitude, altitude, heightAboveTerrain, accuracyMeters,
                     yawAccuracyDegrees, createdAt, mine, distanceMeters, visibility, unlockAt, ready, opened, sealed,
-                    collecting, itemCount, myItems, maxItems, openedAt, list);
+                    collecting, itemCount, myItems, maxItems, visitors, openedAt, list);
         }
     }
 

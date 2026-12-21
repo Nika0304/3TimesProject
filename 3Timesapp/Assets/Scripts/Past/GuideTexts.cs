@@ -69,10 +69,57 @@ namespace ThreeTimes.Past
             "Are unsprezece turle, iar turla din mijloc se ridică la aproape nouăzeci de metri. Acoperișul e din " +
             "țiglă smălțuită. Ascultă clopotele.";
 
+        // 1989 (surse: Europa Liberă, Digi24, Pro TV, TVR, Mediafax, Adevărul, EVZ; doar fapte documentate).
+        public const string Opera1989 =
+            "Suntem în 20 decembrie 1989. După patru zile de proteste și după zeci de oameni împușcați, piața din fața " +
+            "Operei e plină: peste o sută de mii de timișoreni. Din balconul Operei se rostesc primele revendicări " +
+            "politice și se formează Frontul Democratic Român. Timișoara este proclamată primul oraș din România liber " +
+            "de comunism. Privește steagurile: au o gaură în mijloc, pentru că oamenii au tăiat stema comunistă. " +
+            "Mulțimea strigă: Azi în Timișoara, mâine-n toată țara! În aceeași zi, mii de oameni îngenunchează cu fața " +
+            "spre Catedrală și rostesc Tatăl Nostru. Astăzi, în fiecare an, pe 20 decembrie la ora douăsprezece, " +
+            "sirenele sună în tot orașul, în amintirea acestei zile.";
+
+        public const string Cathedral1989 =
+            "Pe aceste trepte, pe 17 decembrie 1989, oamenii au urcat cu un drapel și au cântat Deșteaptă-te, române, " +
+            "un cântec interzis pe atunci. Armata a primit ordin să tragă. În seara aceea, la Timișoara au murit zeci " +
+            "de oameni, printre ei și copii. A doua zi, alții au venit din nou aici, cu lumânări în mâini. Lumânările " +
+            "pe care le vezi sunt în amintirea lor. Și astăzi, în fiecare decembrie, timișorenii aprind candele pe " +
+            "aceste trepte.";
+
         public const string Opera1920 =
             " Între timp, Teatrul ars în 1920 primise fațada pe care o vezi și azi, gândită de arhitectul Duiliu Marcu.";
 
         /// <summary>O poveste: textul (pentru vocea telefonului) și fișierele audio pre-generate, în ordine.</summary>
+        // ---------------------------------------------------------------- Politehnica: clădirea Electro și MECIPT-1
+
+        public const string UptElectro1976 =
+            "Suntem în 1976, pe bulevardul Vasile Pârvan. În fața ta se ridică noul local al Facultății de Electrotehnică " +
+            "a Institutului Politehnic Traian Vuia: trei corpuri de clădire, peste douăzeci și una de mii de metri pătrați, " +
+            "proiectate de arhitectul Petru Svoboda. Facultatea avea nevoie de amfiteatre, de săli de proiectare și de " +
+            "laboratoare, iar aici le-a primit pe toate. Din această clădire s-au născut, în 1990, două facultăți noi: " +
+            "Automatică și Calculatoare, și Electronică și Telecomunicații. Dacă studiezi aici, privești chiar începuturile casei tale.";
+
+        public const string UptVuia =
+            "Bustul din apropiere îl înfățișează pe Traian Vuia, inventatorul bănățean care, în 1906, la Paris, a zburat " +
+            "cu un aparat mai greu decât aerul, care s-a desprins de pământ cu propriile mijloace. Din 1970 până în 1991, " +
+            "Institutul Politehnic din Timișoara i-a purtat numele. Așa se numea și în 1976, când s-a deschis clădirea Electro.";
+
+        public const string UptCalculatoare1966 =
+            "Povestea calculatoarelor la Timișoara a început înaintea acestei clădiri. În 1961, un colectiv condus de " +
+            "matematicianul Iosif Kaufmann și de inginerul Wilhelm Löwenfeld a pus în funcțiune MECIPT-1, primul calculator " +
+            "construit într-o universitate din România. În 1966, la Facultatea de Electrotehnică a luat ființă primul " +
+            "departament academic de calculatoare din țară, iar în același an a terminat prima generație de ingineri în " +
+            "calculatoare. Dacă vrei să vezi cum arăta MECIPT-1, alege din meniu MECIPT-1 în sală și așază-l pe podea.";
+
+        public const string Mecipt1961 =
+            "Ești în anul 1961. În fața ta stă MECIPT-1, Mașina Electronică de Calcul a Institutului Politehnic Timișoara, " +
+            "pusă în funcțiune pe douăzeci și cinci martie. Are în jur de două mii de tuburi electronice, peste douăzeci de " +
+            "mii de condensatoare și rezistențe, treizeci de kilometri de fire și o sută de mii de lipituri, și consumă cam " +
+            "zece kilowați. Memoria e un tambur magnetic, care se învârte fără oprire. Face cam cincizeci de operații pe " +
+            "secundă. Cu el s-au făcut calcule pentru barajul de la Vidraru și pentru cupola pavilionului Romexpo din " +
+            "București, iar Erika Domokos a scris pe el un program care traducea din engleză în română, cu un dicționar de " +
+            "câteva zeci de cuvinte. Telefonul din mâna ta face într-o secundă mai multe calcule decât a făcut MECIPT-1 în toată viața lui.";
+
         public struct Story
         {
             public string Text;
@@ -88,7 +135,7 @@ namespace ThreeTimes.Past
         /// Povestea pentru o notiță (titlu și an). Numele fișierelor audio sunt chiar numele constantelor de mai sus:
         /// scriptul tools/ghid_vocal/genereaza_ghid.py citește textele din acest fișier și face câte un .wav pentru fiecare.
         /// </summary>
-        public static Story For(string title, int year, string note)
+        public static Story For(string title, int year, string note, bool withOpera1920 = false)
         {
             switch (title)
             {
@@ -101,13 +148,67 @@ namespace ThreeTimes.Past
                 case "Palatul Löffler": return Make(Loffler, "Loffler");
                 case "Palatul Weiss": return Make(Weiss, "Weiss");
                 case "Piața Victoriei": return Make(EmptySide, "EmptySide");
+                case "Balconul Operei": return Make(Opera1989, "Opera1989");
+                case "Treptele Catedralei": return Make(Cathedral1989, "Cathedral1989");
+                case "Clădirea Electro": return Make(UptElectro1976, "UptElectro1976");
+                case "Bustul lui Traian Vuia": return Make(UptVuia, "UptVuia");
+                case "Primele calculatoare": return Make(UptCalculatoare1966, "UptCalculatoare1966");
+                case "MECIPT-1": return Make(Mecipt1961, "Mecipt1961");
                 case "Catedrala Mitropolitană":
-                    bool opera = note != null && note.Contains("Duiliu Marcu");
+                    bool opera = withOpera1920 || (note != null && note.Contains("Duiliu Marcu"));
                     string key = year >= 1946 ? "Cathedral1946" : year >= 1938 ? "Cathedral1938" : "Cathedral1936";
                     string text = year >= 1946 ? Cathedral1946 : year >= 1938 ? Cathedral1938 : Cathedral1936;
                     return opera ? Make(text + Opera1920, key, "Opera1920") : Make(text, key);
             }
             return new Story { Text = note, Clips = null };
+        }
+
+        // ---------------------------------------------------------------- texte schimbate din admin
+
+        static readonly System.Collections.Generic.Dictionary<string, (string key, string text)> byClip =
+            new System.Collections.Generic.Dictionary<string, (string, string)>
+            {
+                { "Opera1900", ("Opera", Opera1900) },
+                { "Lloyd", ("Palatul Lloyd", Lloyd) },
+                { "Neuhausz", ("Palatul Neuhausz", Neuhausz) },
+                { "Merbl", ("Palatul Merbl", Merbl) },
+                { "Dauerbach", ("Palatul Dauerbach", Dauerbach) },
+                { "HiltVogel", ("Palatul Hilt-Vogel", HiltVogel) },
+                { "Szechenyi", ("Palatul Széchényi", Szechenyi) },
+                { "Loffler", ("Palatul Löffler", Loffler) },
+                { "Weiss", ("Palatul Weiss", Weiss) },
+                { "EmptySide", ("Piața Victoriei", EmptySide) },
+                { "Cathedral1936", ("Catedrala Mitropolitană|1936", Cathedral1936) },
+                { "Cathedral1938", ("Catedrala Mitropolitană|1938", Cathedral1938) },
+                { "Cathedral1946", ("Catedrala Mitropolitană|1946", Cathedral1946) },
+                { "Opera1920", ("Opera 1920", Opera1920) },
+                { "Opera1989", ("Balconul Operei", Opera1989) },
+                { "Cathedral1989", ("Treptele Catedralei", Cathedral1989) },
+                { "UptElectro1976", ("Clădirea Electro", UptElectro1976) },
+                { "UptVuia", ("Bustul lui Traian Vuia", UptVuia) },
+                { "UptCalculatoare1966", ("Primele calculatoare", UptCalculatoare1966) },
+                { "Mecipt1961", ("MECIPT-1", Mecipt1961) },
+            };
+
+        static string Plain(string s) => string.Join(" ", (s ?? "").Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries));
+
+        /// <summary>
+        /// Povestea cu textele scrise în admin: dacă vreo bucată diferă de cea înregistrată, înregistrarea nu mai
+        /// corespunde, deci o citește vocea telefonului. Altfel rămâne vocea înregistrată (Sulafat).
+        /// </summary>
+        public static Story WithAdminTexts(Story story)
+        {
+            if (story.Clips == null || story.Clips.Length == 0) return story;
+            bool changed = false;
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var clip in story.Clips)
+            {
+                if (!byClip.TryGetValue(clip, out var entry)) return story;
+                var server = ThreeTimes.Past.PastContent.Guide(entry.key);
+                if (server != null && Plain(server) != Plain(entry.text)) changed = true;
+                parts.Add(Plain(server ?? entry.text));
+            }
+            return changed ? new Story { Text = string.Join(" ", parts), Clips = null } : story;
         }
     }
 }
