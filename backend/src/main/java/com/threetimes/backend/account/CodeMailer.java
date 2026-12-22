@@ -38,6 +38,28 @@ public class CodeMailer {
         return !username.isEmpty() && !password.isEmpty();
     }
 
+    /**
+     * Un email cu o notificare (urmă ștearsă, ascunsă, readusă). Nu aruncă niciodată: dacă nu pleacă, se notează în
+     * log, iar notificarea rămâne oricum în aplicație.
+     */
+    public void sendNotice(String to, String firstName, String subject, String text) {
+        if (!isConfigured()) {
+            log.info("[notificare] Emailul nu e configurat; „{}” pentru {} rămâne doar în aplicație.", subject, to);
+            return;
+        }
+        String hello = firstName == null || firstName.isBlank() ? "Bună," : "Bună, " + firstName + ",";
+        var message = new SimpleMailMessage();
+        message.setFrom("3Times <" + username + ">");
+        message.setTo(to);
+        message.setSubject(subject + " · 3Times");
+        message.setText(hello + "\n\n" + text + "\n\nEchipa 3Times");
+        try {
+            sender.getObject().send(message);
+        } catch (RuntimeException e) {
+            log.error("[notificare] Nu am putut trimite emailul către {}: {}", to, e.getMessage());
+        }
+    }
+
     public void send(String to, String firstName, String code, EmailCodeService.Purpose purpose) {
         boolean reset = purpose == EmailCodeService.Purpose.RESET;
         if (!isConfigured()) {

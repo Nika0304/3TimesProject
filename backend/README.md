@@ -164,6 +164,11 @@ Pozele și vocea nu sunt verificate de AI: pentru ele rămân raportările și a
 
 **Raportările:** după 3 raportări de la telefoane diferite urma se ascunde, până o vede adminul.
 
+**Ștergerea la cerere:** în admin, fila „Caută o urmă” găsește orice urmă (și urmele din capsule), nu doar pe cele
+raportate: după câteva cuvinte sau id, după emailul contului ori după ziua în care a fost lăsată
+(`GET /api/v1/admin/search?q=&email=&day=AAAA-LL-ZZ`). La „Șterge”, motivul propus e „La cererea ta”, iar omul
+primește notificarea în aplicație.
+
 **Pagina de admin:** pune `ADMIN_PASSWORD=...` în `backend/.env`, `docker compose up --build -d`, apoi deschide
 **http://localhost:8080/admin**. Browserul cere un nume (oricare) și parola. Pagina arată urmele raportate, ascunse
 și cele marcate de AI, cu textul, poza sau vocea, motivele și locul pe hartă:
@@ -225,8 +230,14 @@ curl http://localhost:8080/api/v1/account -H "Authorization: Bearer <token-ul pr
 
 ## Notificările
 
-Când adminul șterge o urmă, alege motivul (pagina îl propune pe cel raportat cel mai des), iar cine a lăsat-o
-primește o notificare în aplicație (Meniu → Notificări, cu bulină roșie pentru cele necitite). Notificarea e a
+Cine a lăsat o urmă primește o notificare în aplicație (Meniu → Notificări, cu bulină roșie pentru cele necitite)
+doar la lucrurile serioase (`notification/NotificationService`):
+- **ștearsă de moderatori**, cu motivul ales de admin (pagina îl propune pe cel raportat cel mai des);
+- **ascunsă după raportări**, când ajunge la limită (nu la fiecare raportare);
+- **din nou vizibilă**, când adminul o readuce după ce fusese ascunsă.
+
+La conturile cu emailul verificat, aceeași notificare pleacă și **pe email** (de pe Gmail-ul aplicației), după ce
+schimbarea s-a salvat. Dacă emailul nu e configurat sau nu pleacă, rămâne doar în aplicație. Notificarea e a
 contului sau, pentru urmele lăsate fără cont, a telefonului; la autentificare trece în cont (migrarea V11).
 
 | Metodă | Cale | Ce face |

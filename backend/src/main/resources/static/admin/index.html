@@ -83,6 +83,11 @@
   table.past select { font: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); }
   button.small { padding: 5px 12px; font-size: 13px; }
   .saved { color: var(--ok); font-size: 13px; font-weight: 600; }
+  .search { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0 0 16px; padding: 14px 16px;
+            background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+  .search label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; min-width: 160px; }
+  .search input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+  .search .hint { flex-basis: 100%; font-size: 13px; color: var(--muted); margin: 0; }
 </style>
 </head>
 <body>
@@ -96,6 +101,7 @@
     <button data-filter="reported">Raportate</button>
     <button data-filter="review">De verificat (AI)</button>
     <button data-filter="capsules">Capsule de verificat</button>
+    <button data-filter="search">Caută o urmă</button>
     <button data-filter="past">Trecut</button>
     <button data-filter="messages">Mesaje</button>
     <button data-filter="dreams">Orașul visat</button>
@@ -103,6 +109,14 @@
   <button class="refresh" id="refresh">Reîncarcă</button>
 </header>
 <main>
+  <form class="search" id="search" hidden>
+    <label>Text sau id<input name="q" placeholder="câteva cuvinte din urmă, sau id-ul ei"></label>
+    <label>Emailul contului<input name="email" type="email" placeholder="nume@exemplu.ro"></label>
+    <label>Ziua<input name="day" type="date"></label>
+    <button type="submit" class="refresh">Caută</button>
+    <p class="hint">Pentru ștergerea la cerere: găsește urma (și cele din capsule) după ce spune omul, apoi „Șterge” cu
+      motivul „La cererea ta”. Omul primește notificarea în aplicație. Câmpurile completate se adună.</p>
+  </form>
   <p id="status">Se încarcă…</p>
   <div class="grid" id="grid"></div>
   <section id="past" hidden></section>
@@ -231,6 +245,8 @@
 
     const actions = el("div", "actions");
     const keep = el("button", "keep", t.hidden ? "Readuce" : "E în regulă");
+    // O urmă găsită prin căutare, fără raportări și fără verdictul AI: n-are ce aproba.
+    if (!(t.hidden || t.reportCount > 0 || t.moderation === "review")) keep.style.display = "none";
     keep.title = "Închide raportările și marchează urma ca verificată. Urma se vede din nou.";
     keep.onclick = () => act(t, c, "POST", "keep");
     const del = el("button", "del", "Șterge");
@@ -267,7 +283,8 @@
 
   // Motivele din aplicație (butoanele de la „Raportează”), plus cele ale adminului.
   const OTHER = "Alt motiv…";
-  const REASONS = ["Jignitoare sau urâtă", "Spam sau reclamă", "Date personale despre cineva",
+  const ON_REQUEST = "La cererea ta";
+  const REASONS = [ON_REQUEST, "Jignitoare sau urâtă", "Spam sau reclamă", "Date personale despre cineva",
                    "Conținut nepotrivit pentru 3Times", OTHER];
 
   /** Motivul raportat cel mai des; la urmele marcate de AI, „Conținut nepotrivit”. */
@@ -275,7 +292,9 @@
     const counts = {};
     (t.reportReasons || []).forEach(r => { if (REASONS.includes(r)) counts[r] = (counts[r] || 0) + 1; });
     const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
-    return best || "Conținut nepotrivit pentru 3Times";
+    if (best) return best;
+    // Nici raportată, nici marcată de AI: o ștergem la cererea omului.
+    return t.reportCount > 0 || t.moderation === "review" || t.hidden ? "Conținut nepotrivit pentru 3Times" : ON_REQUEST;
   }
 
   async function act(t, c, method, action, reason) {
@@ -285,7 +304,8 @@
       const r = await fetch(`/api/v1/admin/${path(t)}/${t.id}${action ? "/" + action : ""}${query}`, { method });
       if (!r.ok && r.status !== 404) throw new Error((await r.json().catch(() => ({}))).error || "Eroare " + r.status);
       items = items.filter(x => !(x.id === t.id && x.kind === t.kind));
-      render();
+      found = found.filter(x => !(x.id === t.id && x.kind === t.kind));
+      filter === "search" ? renderFound() : render();
     } catch (e) {
       c.classList.remove("gone");
       alert("Nu a mers: " + e.message);
@@ -298,7 +318,8 @@
     showSection(filter);
   });
   document.getElementById("refresh").onclick = () =>
-    filter === "past" ? loadPast() : filter === "messages" ? loadMessages() : filter === "dreams" ? loadDreams() : load();
+    filter === "past" ? loadPast() : filter === "messages" ? loadMessages() : filter === "dreams" ? loadDreams()
+      : filter === "search" ? searchForm.requestSubmit() : load();
   load();
 
   // ---------------------------------------------------------------- Mesaje („Ia legătura cu noi”)
@@ -409,6 +430,7 @@
                   "Palatul Hilt-Vogel", "Palatul Széchényi", "Palatul Löffler", "Palatul Weiss", "Catedrala", "UPT Electro"];
 
   function showSection(f) {
+    searchForm.hidden = f !== "search";
     pastBox.hidden = f !== "past";
     msgBox.hidden = f !== "messages";
     dreamBox.hidden = f !== "dreams";
@@ -416,7 +438,46 @@
     if (f === "past") loadPast();
     else if (f === "messages") loadMessages();
     else if (f === "dreams") loadDreams();
+    else if (f === "search") renderFound();
     else render();
+  }
+
+  // ---------------------------------------------------------------- Caută o urmă (ștergerea la cerere)
+
+  const searchForm = document.getElementById("search");
+  let found = [];
+  let searched = false;
+
+  searchForm.onsubmit = async e => {
+    e.preventDefault();
+    const data = new FormData(searchForm);
+    const params = new URLSearchParams();
+    for (const [k, v] of data) if (String(v).trim()) params.set(k, String(v).trim());
+    if ([...params.keys()].length === 0) { status.textContent = "Scrie un text, un id, un email sau alege o zi."; return; }
+    status.textContent = "Se caută…";
+    try {
+      const r = await fetch("/api/v1/admin/search?" + params, { cache: "no-store" });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Eroare " + r.status);
+      found = (await r.json()).items;
+      searched = true;
+      renderFound();
+    } catch (err) {
+      status.textContent = "Căutarea n-a mers: " + err.message;
+    }
+  };
+
+  function renderFound() {
+    grid.replaceChildren();
+    if (!searched) {
+      status.textContent = "Caută urma după ce îți spune omul: câteva cuvinte, emailul contului sau ziua.";
+      return;
+    }
+    status.textContent = found.length === 0 ? "" : found.length === 1 ? "O urmă găsită" : `${found.length} urme găsite`;
+    if (found.length === 0) {
+      grid.append(el("div", "empty-state", "N-am găsit nicio urmă."));
+      return;
+    }
+    for (const t of found) grid.append(card(t));
   }
 
   async function api(url, method, body) {

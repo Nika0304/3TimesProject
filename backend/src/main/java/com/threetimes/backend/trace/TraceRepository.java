@@ -183,7 +183,7 @@ public class TraceRepository {
 
     /**
      * Notează raportarea (o dată pe telefon) și ascunde urma când se adună destule.
-     * Întoarce false dacă telefonul o raportase deja.
+     * Întoarce true doar dacă raportarea aceasta a ascuns-o (false și dacă telefonul o raportase deja).
      */
     public boolean report(UUID id, String reporterHash, String reason, int reportsToHide) {
         int added = jdbc.update("""
@@ -195,13 +195,15 @@ public class TraceRepository {
                 .addValue("me", reporterHash)
                 .addValue("reason", reason, Types.VARCHAR));
         if (added == 0) return false;
-        jdbc.update("""
+        // Întoarce true doar când raportarea aceasta a ascuns urma (a ajuns exact la limită).
+        Boolean justHidden = jdbc.queryForObject("""
                 UPDATE trace
                 SET report_count = report_count + 1,
                     hidden = hidden OR report_count + 1 >= :limit
                 WHERE id = :id
-                """, new MapSqlParameterSource().addValue("id", id).addValue("limit", reportsToHide));
-        return true;
+                RETURNING hidden AND report_count = :limit
+                """, new MapSqlParameterSource().addValue("id", id).addValue("limit", reportsToHide), Boolean.class);
+        return Boolean.TRUE.equals(justHidden);
     }
 
     /** Parametrii :me (amprenta telefonului) și :uid (contul); oricare poate lipsi. */

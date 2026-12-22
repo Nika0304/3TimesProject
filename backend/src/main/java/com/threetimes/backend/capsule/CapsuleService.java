@@ -46,6 +46,7 @@ public class CapsuleService {
             "august", "septembrie", "octombrie", "noiembrie", "decembrie" };
 
     private final CapsuleRepository repository;
+    private final com.threetimes.backend.notification.NotificationService notifications;
     private final int reportsToHide;
     private final int maxRadius;
     private final int maxLimit;
@@ -53,12 +54,14 @@ public class CapsuleService {
     private final boolean testUnlock;
 
     public CapsuleService(CapsuleRepository repository,
+                          com.threetimes.backend.notification.NotificationService notifications,
                           @Value("${threetimes.reports-to-hide}") int reportsToHide,
                           @Value("${threetimes.max-radius-meters}") int maxRadius,
                           @Value("${threetimes.max-limit}") int maxLimit,
                           @Value("${threetimes.capsules.open-radius-meters:15}") double openRadius,
                           @Value("${threetimes.capsules.test-unlock:false}") boolean testUnlock) {
         this.repository = repository;
+        this.notifications = notifications;
         this.reportsToHide = reportsToHide;
         this.maxRadius = maxRadius;
         this.maxLimit = maxLimit;
@@ -224,7 +227,8 @@ public class CapsuleService {
         if (!capsule.view().opened()) throw ApiException.forbidden("Poți raporta o urmă doar după ce deschizi capsula.");
         String r = reason == null ? null : reason.trim();
         if (r != null && r.length() > 200) r = r.substring(0, 200);
-        repository.reportItem(itemId, me.device(), r == null || r.isEmpty() ? null : r, reportsToHide);
+        if (repository.reportItem(itemId, me.device(), r == null || r.isEmpty() ? null : r, reportsToHide))
+            notifications.ref(true, itemId).ifPresent(notifications::traceHidden);
     }
 
     /**

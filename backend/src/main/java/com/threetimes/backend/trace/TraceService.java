@@ -31,15 +31,18 @@ public class TraceService {
     private static final Set<String> PHOTO_SOURCES = Set.of("SELFIE", "PLACE", "PLACE_WITH_TRACES");
 
     private final TraceRepository repository;
+    private final com.threetimes.backend.notification.NotificationService notifications;
     private final int reportsToHide;
     private final int maxRadius;
     private final int maxLimit;
 
     public TraceService(TraceRepository repository,
+                        com.threetimes.backend.notification.NotificationService notifications,
                         @Value("${threetimes.reports-to-hide}") int reportsToHide,
                         @Value("${threetimes.max-radius-meters}") int maxRadius,
                         @Value("${threetimes.max-limit}") int maxLimit) {
         this.repository = repository;
+        this.notifications = notifications;
         this.reportsToHide = reportsToHide;
         this.maxRadius = maxRadius;
         this.maxLimit = maxLimit;
@@ -103,7 +106,9 @@ public class TraceService {
             throw ApiException.badRequest("Nu îți poți raporta propria urmă.");
         String r = reason == null ? null : reason.trim();
         if (r != null && r.length() > 200) r = r.substring(0, 200);
-        repository.report(id, me.device(), r == null || r.isEmpty() ? null : r, reportsToHide);
+        // Când urma ajunge ascunsă după raportări, cine a lăsat-o află (în aplicație și, la cont, pe email).
+        if (repository.report(id, me.device(), r == null || r.isEmpty() ? null : r, reportsToHide))
+            notifications.ref(false, id).ifPresent(notifications::traceHidden);
     }
 
     @Transactional

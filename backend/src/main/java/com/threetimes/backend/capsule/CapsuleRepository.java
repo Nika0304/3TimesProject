@@ -194,13 +194,15 @@ public class CapsuleRepository {
                 .addValue("me", reporterHash)
                 .addValue("reason", reason, Types.VARCHAR));
         if (added == 0) return false;
-        jdbc.update("""
+        // Întoarce true doar când raportarea aceasta a ascuns urma (a ajuns exact la limită).
+        Boolean justHidden = jdbc.queryForObject("""
                 UPDATE capsule_item
                 SET report_count = report_count + 1,
                     hidden = hidden OR report_count + 1 >= :limit
                 WHERE id = :id
-                """, new MapSqlParameterSource().addValue("id", itemId).addValue("limit", reportsToHide));
-        return true;
+                RETURNING hidden AND report_count = :limit
+                """, new MapSqlParameterSource().addValue("id", itemId).addValue("limit", reportsToHide), Boolean.class);
+        return Boolean.TRUE.equals(justHidden);
     }
 
     public void deleteCapsule(UUID id) {
