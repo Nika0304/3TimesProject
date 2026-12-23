@@ -380,6 +380,40 @@ namespace ThreeTimes.UI
             else if (IsVisible(screenAbout)) CloseAbout();
             else if (IsVisible(screenMenu)) CloseMenu();
             else if (Mode != TimeMode.Present) Select(TimeMode.Present);
+            else BackOnHome();
+        }
+
+        // Pe ecranul principal, „Înapoi” de două ori (în 2 secunde) scoate din aplicație, ca la multe aplicații Android.
+        // Aplicația trece în fundal (nu se închide de tot), deci la revenire e cum ai lăsat-o.
+        float exitArmedUntil;
+
+        void BackOnHome()
+        {
+            if (Time.unscaledTime < exitArmedUntil)
+            {
+                exitArmedUntil = 0f;
+                LeaveApp();
+                return;
+            }
+            exitArmedUntil = Time.unscaledTime + 2f;
+            router.Toast("Apasă încă o dată ca să ieși.", 2f);
+        }
+
+        static void LeaveApp()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                activity.Call<bool>("moveTaskToBack", true);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[3Times] Nu am putut trece aplicația în fundal: " + e.Message);
+                Application.Quit();
+            }
+#endif
         }
 
         // ---------------------------------------------------------------- server
