@@ -60,6 +60,43 @@ public class CodeMailer {
         }
     }
 
+    private static final java.time.format.DateTimeFormatter WHEN =
+            java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale.forLanguageTag("ro"));
+
+    /**
+     * Un mesaj nou din „Ia legătura cu noi”, trimis echipei pe adresa aplicației (aceeași cu MAIL_USERNAME).
+     * Expeditorul real e mereu adresa aplicației (Gmail nu lasă altfel); numele afișat e emailul omului, iar
+     * „Reply” îi răspunde direct. Pleacă în fundal și nu aruncă niciodată: mesajul e oricum în admin, la „Mesaje”.
+     */
+    public void sendContact(String reasonLabel, String text, String replyTo) {
+        if (!isConfigured()) {
+            log.info("[contact] Emailul nu e configurat; mesajul nou e doar în admin, la „Mesaje”.");
+            return;
+        }
+        String when = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Bucharest")).format(WHEN);
+        String who = replyTo != null ? replyTo + " prin 3Times" : "Cineva prin 3Times";
+        var message = new SimpleMailMessage();
+        message.setFrom("\"" + who + "\" <" + username + ">");
+        message.setTo(username);
+        if (replyTo != null) message.setReplyTo(replyTo);
+        message.setSubject("Mesaj nou (" + reasonLabel + ") · 3Times");
+        String what = switch (reasonLabel) {
+            case "Problemă" -> "O problemă";
+            case "Idee" -> "O idee";
+            default -> "Un mesaj";
+        };
+        String fromLine = replyTo != null ? what + " de la " + replyTo + ":"
+                                          : what + (what.equals("Un mesaj") ? " trimis" : " trimisă") + " fără adresă de email:";
+        message.setText(fromLine + "\n\n" + text + "\n\n—\nTrimis din aplicație pe " + when);
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                sender.getObject().send(message);
+            } catch (RuntimeException e) {
+                log.error("[contact] Nu am putut trimite emailul cu mesajul nou: {}", e.getMessage());
+            }
+        });
+    }
+
     public void send(String to, String firstName, String code, EmailCodeService.Purpose purpose) {
         boolean reset = purpose == EmailCodeService.Purpose.RESET;
         if (!isConfigured()) {

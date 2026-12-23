@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.threetimes.backend.account.CodeMailer;
 import com.threetimes.backend.common.ApiException;
 import com.threetimes.backend.common.DeviceIds;
 
@@ -20,6 +21,7 @@ import com.threetimes.backend.common.DeviceIds;
  * POST /api/v1/contact   {"reason": "problema" | "idee" | "altceva", "text", "email"?}
  * </pre>
  * Cere antetul X-Device-Id (ca urmele). Cel mult 5 mesaje pe oră de pe același telefon.
+ * Mesajul se salvează pentru admin („Mesaje”) și pleacă și pe emailul aplicației (CodeMailer.sendContact).
  */
 @RestController
 @RequestMapping("/api/v1/contact")
@@ -34,10 +36,12 @@ public class ContactController {
 
     private final ContactRepository repository;
     private final DeviceIds devices;
+    private final CodeMailer mailer;
 
-    public ContactController(ContactRepository repository, DeviceIds devices) {
+    public ContactController(ContactRepository repository, DeviceIds devices, CodeMailer mailer) {
         this.repository = repository;
         this.devices = devices;
+        this.mailer = mailer;
     }
 
     @PostMapping
@@ -59,5 +63,11 @@ public class ContactController {
         if (repository.recent(owner) >= PER_HOUR)
             throw ApiException.badRequest("Ai trimis mai multe mesaje în ultima oră. Mai încearcă puțin mai târziu.");
         repository.add(reason, text, email, owner);
+        String label = switch (reason) {
+            case "problema" -> "Problemă";
+            case "idee" -> "Idee";
+            default -> "Altceva";
+        };
+        mailer.sendContact(label, text, email);
     }
 }
