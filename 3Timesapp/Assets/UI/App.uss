@@ -266,7 +266,6 @@
 .btn,
 .btn:hover {
     height: 54px;
-    margin: 0;
     padding: 0 20px;
     border-width: 0;
     border-radius: 27px;
@@ -275,6 +274,10 @@
     background-color: var(--surface);
     color: var(--ink);
 }
+
+/* Marginea doar în starea normală: la apăsare (:hover / :active pe telefon) butonul își păstrează marginea
+   proprie (de ex. .account-submit) și nu mai sare (23 dec). */
+.btn { margin: 0; }
 
 .btn--primary,
 .btn--primary:hover {
@@ -1980,3 +1983,57 @@
 .dream-nav { align-items: center; margin-top: 10px; }
 .dream-nav__btn { width: 40px; height: 40px; font-size: 22px; }
 .dream-nav__index { -unity-text-align: middle-center; margin: 0 8px; }
+
+/* „sau” + „Continuă cu Google” */
+.account-or { -unity-text-align: middle-center; margin: 12px 0 4px 0; }
+.account-google { margin-top: 0; }
+
+/* ---------- Meniul (23 dec): derulabil, pe grupe, rânduri mai scunde ---------- */
+.menu-safe { padding-bottom: 0; }
+.menu-topbar { flex-shrink: 0; margin-bottom: 4px; }
+.menu-scroll { flex-shrink: 1; }
+.menu-list { padding-bottom: 40px; }
+.menu-section {
+    -unity-font: url("Fonts/Figtree-SemiBold.ttf");
+    -unity-font-definition: initial;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin: 20px 4px 2px 4px;
+    padding: 0;
+}
+.menu-list > .menu-section:first-child { margin-top: 8px; }
+.menu-list .list-item,
+.menu-list .list-item:hover {
+    height: 52px;
+    margin: 8px 0 0 0;
+    border-radius: 16px;
+}
+.menu-list .list-item:active { background-color: var(--bg); }
+
+/* Emailul de contact (23 dec): „Despre” și „Ia legătura cu noi”, apăsabil (deschide aplicația de email) */
+.about-contact { margin: 0 0 4px 0; }
+.about-email,
+.about-email:hover {
+    align-self: flex-start;
+    margin: 0 0 2px 0;
+    padding: 4px 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    font-size: 16px;
+    color: var(--ink);
+    -unity-font-style: bold;
+}
+.about-email:active, .contact-direct:active { opacity: 0.6; }
+.contact-direct,
+.contact-direct:hover {
+    align-self: center;
+    margin: 14px 0 0 0;
+    padding: 4px 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: normal;
+}
+.about-contact-note { margin: 0 0 20px 0; white-space: normal; }

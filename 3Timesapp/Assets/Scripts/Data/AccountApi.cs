@@ -56,6 +56,18 @@ namespace ThreeTimes.Data
         }
 
         [Serializable]
+        class GoogleBody
+        {
+            public string idToken;
+        }
+
+        [Serializable]
+        class GoogleConfigResponse
+        {
+            public string clientId;
+        }
+
+        [Serializable]
         class EmailBody
         {
             public string email;
@@ -94,6 +106,38 @@ namespace ThreeTimes.Data
         /// </summary>
         public static IEnumerator Login(string email, string password, Action<AccountInfo, string, bool> done) =>
             Authenticate("/login", JsonUtility.ToJson(new Credentials { email = email ?? "", password = password ?? "" }), done);
+
+        static string googleClientId;
+
+        /// <summary>
+        /// ID-ul clientului Web Google, de la server (o dată pe pornire): done(id, eroare). Gol dacă serverul n-are
+        /// „Continuă cu Google” pornit (GOOGLE_CLIENT_ID în backend/.env).
+        /// </summary>
+        public static IEnumerator GoogleClientId(Action<string, string> done)
+        {
+            if (!string.IsNullOrEmpty(googleClientId))
+            {
+                done?.Invoke(googleClientId, null);
+                yield break;
+            }
+            using var request = UnityWebRequest.Get(Base + "/google/config");
+            TraceApi.Prepare(request, TimeoutSeconds, withAccount: false);
+            yield return request.SendWebRequest();
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                done?.Invoke(null, TraceApi.ErrorOf(request));
+                yield break;
+            }
+            GoogleConfigResponse answer = null;
+            try { answer = JsonUtility.FromJson<GoogleConfigResponse>(request.downloadHandler.text); }
+            catch (Exception) { /* tratat mai jos */ }
+            googleClientId = answer?.clientId ?? "";
+            done?.Invoke(googleClientId, null);
+        }
+
+        /// <summary>„Continuă cu Google”: tokenul primit pe telefon → contul (făcut acum, dacă nu exista): done(contul, eroare, _).</summary>
+        public static IEnumerator Google(string idToken, Action<AccountInfo, string, bool> done) =>
+            Authenticate("/google", JsonUtility.ToJson(new GoogleBody { idToken = idToken ?? "" }), done);
 
         /// <summary>Codul de 6 cifre primit pe email activează contul: done(contul, eroare, _).</summary>
         public static IEnumerator Verify(string email, string code, Action<AccountInfo, string, bool> done) =>

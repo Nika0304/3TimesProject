@@ -36,6 +36,8 @@ services:
       GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-gemini-flash-latest}
       # Parola paginii de admin (/admin), tot din backend/.env. Fără ea, adminul e oprit.
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # „Continuă cu Google”: ID-ul clientului Web din Google Cloud (tot din backend/.env). Fără el, butonul spune că e oprit.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Gmail-ul aplicației, pentru codurile trimise pe email (tot din backend/.env). Fără ele, codul apare în log.
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}

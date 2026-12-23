@@ -42,6 +42,8 @@ threetimes:
   device-salt: ${DEVICE_SALT:3times-local-dev}
   # Parola paginii de admin (http://localhost:8080/admin). Goală = adminul e oprit. Se pune în backend/.env.
   admin-password: ${ADMIN_PASSWORD:}
+  # „Continuă cu Google”: ID-ul clientului Web din Google Cloud (…apps.googleusercontent.com). Gol = oprit.
+  google-client-id: ${GOOGLE_CLIENT_ID:}
   # După câte raportări de la telefoane diferite o urmă e ascunsă până la moderare.
   reports-to-hide: ${REPORTS_TO_HIDE:3}
   # Capsulele timpului (modul Viitor): se deschid de la cel mult 15 m, de mâine încolo (maxim 10 ani).

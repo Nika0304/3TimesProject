@@ -17,6 +17,8 @@ import com.threetimes.backend.account.AccountDtos.AccountView;
 import com.threetimes.backend.account.AccountDtos.AuthResponse;
 import com.threetimes.backend.account.AccountDtos.Credentials;
 import com.threetimes.backend.account.AccountDtos.EmailRequest;
+import com.threetimes.backend.account.AccountDtos.GoogleConfig;
+import com.threetimes.backend.account.AccountDtos.GoogleRequest;
 import com.threetimes.backend.account.AccountDtos.RegisterRequest;
 import com.threetimes.backend.account.AccountDtos.ResetRequest;
 import com.threetimes.backend.account.AccountDtos.VerifyRequest;
@@ -31,6 +33,8 @@ import com.threetimes.backend.trace.TraceService;
  * POST   /api/v1/account/register  {"firstName", "lastName", "email", "password"}
  *                                   → 201 {"verificationRequired": true, "email"} (codul pleacă pe email)
  * POST   /api/v1/account/verify    {"email", "code"}       → {"token", "account"} (contul e activ)
+ * GET    /api/v1/account/google/config                     → {"clientId"} (gol dacă Google e oprit pe server)
+ * POST   /api/v1/account/google    {"idToken"}             → {"token", "account"} („Continuă cu Google”)
  * POST   /api/v1/account/verify/resend {"email"}           → 204, alt cod (după cel puțin un minut)
  * POST   /api/v1/account/login     {"email", "password"}   → {"token", "account"}, sau {"verificationRequired": true}
  * POST   /api/v1/account/password/forgot {"email"}         → 204, cod pe email (404 dacă emailul n-are cont)
@@ -61,6 +65,17 @@ public class AccountController {
     public ResponseEntity<AuthResponse> register(@RequestBody(required = false) RegisterRequest body,
                                                  @RequestHeader(value = DeviceIds.HEADER, required = false) String device) {
         return ResponseEntity.status(HttpStatus.CREATED).body(accounts.register(body, devices.optional(device)));
+    }
+
+    @GetMapping("/google/config")
+    public GoogleConfig googleConfig() {
+        return new GoogleConfig(accounts.googleClientId());
+    }
+
+    @PostMapping("/google")
+    public AuthResponse google(@RequestBody(required = false) GoogleRequest body,
+                               @RequestHeader(value = DeviceIds.HEADER, required = false) String device) {
+        return accounts.google(body, devices.optional(device));
     }
 
     @PostMapping("/verify")

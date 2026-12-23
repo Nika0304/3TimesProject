@@ -234,72 +234,82 @@
 
         <!-- Meniu -->
         <ui:VisualElement name="screen-menu" class="screen screen--paper hidden">
-            <ui:VisualElement class="safe">
-                <ui:VisualElement class="topbar">
+            <ui:VisualElement class="safe menu-safe">
+                <ui:VisualElement class="topbar menu-topbar">
                     <ui:Label text="Meniu" class="title title--big" />
                     <ui:Button name="menu-close" class="round-btn">
                         <ui:VisualElement class="icon icon--close" picking-mode="Ignore" />
                     </ui:Button>
                 </ui:VisualElement>
-                <ui:Button name="menu-account" class="list-item">
-                    <ui:Label name="menu-account-label" text="Cont" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-notifications" class="list-item">
-                    <ui:Label text="Notificări" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="row list-item__end" picking-mode="Ignore">
-                        <ui:Label name="menu-notifications-badge" text="0" class="count-badge hidden" picking-mode="Ignore" />
-                        <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                    </ui:VisualElement>
-                </ui:Button>
-                <ui:Button name="menu-align" class="list-item">
-                    <ui:Label text="Aliniază clădirile din Trecut" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-suggest" class="list-item">
-                    <ui:Label text="Propune ceva pentru Trecut" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-mecipt" class="list-item">
-                    <ui:Label text="MECIPT-1 în sală (1961)" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-night" class="list-item">
-                    <ui:Label name="menu-night-text" text="Seara în Trecut: după ceas" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-routes" class="list-item">
-                    <ui:Label text="Trasee" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-contact" class="list-item">
-                    <ui:Label text="Ia legătura cu noi" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-about" class="list-item">
-                    <ui:Label text="Despre, surse și confidențialitate" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <!-- Doar pentru teste; dispare când urmele ajung pe server -->
-                <ui:Button name="menu-log" class="list-item">
-                    <ui:Label text="Jurnal de test" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-postcards" class="list-item">
-                    <ui:Label text="Cărțile mele poștale" class="list-item__text" picking-mode="Ignore" />
-                    <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Button name="menu-clear-traces" class="list-item">
-                    <ui:Label text="Șterge urmele mele de test" class="list-item__text" picking-mode="Ignore" />
-                </ui:Button>
+                <!-- Meniul se derulează (23 dec: nu mai încăpea pe ecran), pe grupe; titlul și X rămân sus. -->
+                <ui:ScrollView name="menu-scroll" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="grow menu-scroll">
+                    <ui:VisualElement class="menu-list">
+                        <ui:Label text="Contul tău" class="menu-section" />
+                        <ui:Button name="menu-account" class="list-item">
+                            <ui:Label name="menu-account-label" text="Cont" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="menu-notifications" class="list-item">
+                            <ui:Label text="Notificări" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="row list-item__end" picking-mode="Ignore">
+                                <ui:Label name="menu-notifications-badge" text="0" class="count-badge hidden" picking-mode="Ignore" />
+                                <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:Button>
+                        <ui:Button name="menu-postcards" class="list-item">
+                            <ui:Label text="Cărțile mele poștale" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Label text="Explorează" class="menu-section" />
+                        <ui:Button name="menu-routes" class="list-item">
+                            <ui:Label text="Trasee" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="menu-mecipt" class="list-item">
+                            <ui:Label text="MECIPT-1 în sală (1961)" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Label text="Trecut" class="menu-section" />
+                        <ui:Button name="menu-align" class="list-item">
+                            <ui:Label text="Aliniază clădirile din Trecut" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="menu-suggest" class="list-item">
+                            <ui:Label text="Propune ceva pentru Trecut" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Label text="Ajutor" class="menu-section" />
+                        <ui:Button name="menu-contact" class="list-item">
+                            <ui:Label text="Ia legătura cu noi" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="menu-about" class="list-item">
+                            <ui:Label text="Despre, surse și confidențialitate" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <!-- Doar pentru teste (de scos sau ascuns la final) -->
+                        <ui:Label text="Pentru teste" class="menu-section" />
+                        <ui:Button name="menu-log" class="list-item">
+                            <ui:Label text="Jurnal de test" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="menu-night" class="list-item">
+                            <ui:Label name="menu-night-text" text="Seara în Trecut: după ceas" class="list-item__text" picking-mode="Ignore" />
+                            <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="menu-clear-traces" class="list-item">
+                            <ui:Label text="Șterge urmele mele de test" class="list-item__text" picking-mode="Ignore" />
+                        </ui:Button>
 
-                <!-- Serverul urmelor (la testele cu hotspot: IP-ul laptopului, de ex. 192.168.43.57) -->
-                <ui:Label text="Server" class="field-label server-label" />
-                <ui:VisualElement class="row">
-                    <ui:TextField name="server-url" placeholder-text="ex. 192.168.43.57" class="server-input grow" />
-                    <ui:Button name="server-save" text="Verifică" class="pill-btn gap-left" />
-                </ui:VisualElement>
-                <ui:Label name="server-status" text="" class="caption server-status" />
+                        <!-- Serverul urmelor (la testele cu hotspot: IP-ul laptopului, de ex. 192.168.43.57) -->
+                        <ui:Label text="Server" class="field-label server-label" />
+                        <ui:VisualElement class="row">
+                            <ui:TextField name="server-url" placeholder-text="ex. 192.168.43.57" class="server-input grow" />
+                            <ui:Button name="server-save" text="Verifică" class="pill-btn gap-left" />
+                        </ui:VisualElement>
+                        <ui:Label name="server-status" text="" class="caption server-status" />
+                    </ui:VisualElement>
+                </ui:ScrollView>
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -329,6 +339,10 @@
                     <ui:Label text="Contul e opțional. Dacă îți faci unul, păstrăm doar emailul și parola (criptată, nu poate fi citită). Îl poți șterge oricând din Meniu → Cont, împreună cu toate urmele tale." class="body section" />
                     <ui:Label text="Ca să-ți propunem emoția, textul urmei (doar textul, fără locul ei sau alte date) e trimis serviciului Google Gemini. Emoția o poți schimba oricând." class="body section" />
                     <ui:Label text="Această aplicație folosește Google Play Services for AR (ARCore), oferit de Google LLC și guvernat de Politica de confidențialitate Google." class="caption section" />
+                    <ui:Label text="Contact" class="title" />
+                    <ui:Label text="Ne poți scrie oricând la:" class="body about-contact" />
+                    <ui:Button name="about-email" text="3times.app@gmail.com" class="about-email" />
+                    <ui:Label text="Tot aici ne poți cere ștergerea datelor tale." class="caption about-contact-note" />
                     <ui:Label text="Proiect Codesign Hardware/Software, Universitatea Politehnica Timișoara, 2026–2027." class="caption" />
                 </ui:ScrollView>
             </ui:VisualElement>
@@ -377,6 +391,7 @@
                         <ui:TextField name="contact-email" placeholder-text="nume@exemplu.ro" class="server-input" />
                         <ui:Button name="contact-send" text="Trimite" class="btn btn--primary contact-send" />
                         <ui:Label name="contact-status" text="" class="caption contact-status" />
+                        <ui:Button name="contact-direct" text="sau scrie-ne direct la 3times.app@gmail.com" class="contact-direct" />
                     </ui:VisualElement>
                     <ui:VisualElement name="contact-done" class="contact-done hidden">
                         <ui:Label text="Mulțumim!" class="display display--small" />
@@ -426,6 +441,8 @@
                             <ui:Button name="account-password-show" text="Arată" class="pill-btn gap-left password-show" />
                         </ui:VisualElement>
                         <ui:Button name="account-forgot" text="Mi-am uitat parola" class="account-forgot" />
+                        <!-- Doar la cont nou: o parolă puternică, din cuvinte (se poate salva apoi în Google) -->
+                        <ui:Button name="account-generate" text="Generează o parolă" class="account-forgot hidden" />
 
                         <!-- Doar la cont nou: cât de puternică e parola -->
                         <ui:VisualElement name="account-strength" class="strength hidden">
@@ -439,6 +456,9 @@
 
                         <ui:Label name="account-error" text="" class="caption account-error hidden" />
                         <ui:Button name="account-submit" text="Intră în cont" class="btn btn--primary account-submit" />
+                        <!-- „Continuă cu Google” (doar pe telefon; ID-ul clientului vine de la server) -->
+                        <ui:Label text="sau" class="caption account-or" />
+                        <ui:Button name="account-google" text="Continuă cu Google" class="btn btn--secondary account-google" />
                         <ui:VisualElement class="account-divider" />
                         <ui:Button name="account-skip" text="Continuă fără cont" class="btn btn--secondary" />
                     </ui:VisualElement>

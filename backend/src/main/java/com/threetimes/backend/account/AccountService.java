@@ -25,6 +25,7 @@ import com.threetimes.backend.account.AccountDtos.AccountView;
 import com.threetimes.backend.account.AccountDtos.AuthResponse;
 import com.threetimes.backend.account.AccountDtos.Credentials;
 import com.threetimes.backend.account.AccountDtos.EmailRequest;
+import com.threetimes.backend.account.AccountDtos.GoogleRequest;
 import com.threetimes.backend.account.AccountDtos.RegisterRequest;
 import com.threetimes.backend.account.AccountDtos.ResetRequest;
 import com.threetimes.backend.account.AccountDtos.VerifyRequest;
@@ -50,15 +51,17 @@ public class AccountService {
 
     private final AccountRepository repository;
     private final EmailCodeService codes;
+    private final GoogleTokenVerifier google;
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Deque<Long>> failures = new ConcurrentHashMap<>();
     // Hash folosit când emailul nu există, ca răspunsul să dureze la fel (să nu se poată ghici ce emailuri au cont).
     private final String dummyHash;
 
-    public AccountService(AccountRepository repository, EmailCodeService codes) {
+    public AccountService(AccountRepository repository, EmailCodeService codes, GoogleTokenVerifier google) {
         this.repository = repository;
         this.codes = codes;
+        this.google = google;
         this.dummyHash = bcrypt.encode("3times-cont-inexistent");
     }
 
@@ -86,6 +89,49 @@ public class AccountService {
             throw new ApiException(HttpStatus.CONFLICT, "Există deja un cont cu acest email. Autentifică-te.");
         codes.send(repository.byId(id).orElseThrow(), EmailCodeService.Purpose.VERIFY, false);
         return AuthResponse.needsCode(email);
+    }
+
+    /** ID-ul clientului Web Google (gol dacă „Continuă cu Google” e oprit pe server). */
+    public String googleClientId() {
+        return google.clientId();
+    }
+
+    /**
+     * „Continuă cu Google”: tokenul e verificat la Google; contul se găsește după id-ul Google, apoi după email (și se
+     * leagă de cel existent, decis 22 dec), altfel se face unul nou, cu numele din Google. Fără cod pe email: Google a
+     * verificat deja adresa. Urmele lăsate fără cont de pe telefon trec în cont, ca la autentificarea cu parolă.
+     */
+    @Transactional
+    public AuthResponse google(GoogleRequest r, String deviceHash) {
+        var g = google.verify(r == null ? null : r.idToken());
+        String first = cleanName(g.firstName());
+        String last = cleanName(g.lastName());
+
+        User user = repository.byGoogle(g.sub()).orElse(null);
+        if (user == null) {
+            user = repository.byEmail(g.email()).orElse(null);
+            if (user != null) {
+                if (user.googleSub() != null)
+                    throw new ApiException(HttpStatus.CONFLICT,
+                            "Emailul acesta e legat deja de alt cont Google. Intră cu emailul și parola.");
+                repository.linkGoogle(user.id(), g.sub(), user.emailVerified());
+                repository.fillName(user.id(), first, last);
+            } else {
+                UUID id = UUID.randomUUID();
+                if (!repository.insertGoogle(id, first, last, g.email(), g.sub()))
+                    throw new ApiException(HttpStatus.CONFLICT, "Contul nu s-a putut face acum. Mai încearcă o dată.");
+                return startSession(id, deviceHash);
+            }
+        }
+        return startSession(user.id(), deviceHash);
+    }
+
+    /** Numele din Google, dacă trece de aceleași reguli ca la înregistrare; altfel rămâne gol. */
+    private static String cleanName(String value) {
+        if (value == null) return null;
+        String v = value.trim().replaceAll("\\s+", " ");
+        if (v.length() > 50) v = v.substring(0, 50).trim();
+        return NAME.matcher(v).matches() ? v : null;
     }
 
     /** Codul primit pe email activează contul nou și îl deschide pe telefon. */

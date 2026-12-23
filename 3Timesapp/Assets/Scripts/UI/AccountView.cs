@@ -1,9 +1,11 @@
 using System;
+using System.Collections;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UIElements;
 using ThreeTimes.Core;
 using ThreeTimes.Data;
+using ThreeTimes.Platform;
 
 namespace ThreeTimes.UI
 {
@@ -34,6 +36,12 @@ namespace ThreeTimes.UI
         readonly Button forgot, codeSubmit, codeResend, codeCancel;
         CodeMode codeMode;
         string codeEmail = "";
+
+        // Google și parolele salvate (doar pe telefon, prin Credential Manager; decis 22 dec)
+        readonly Button googleButton, generateButton, passwordShow;
+        string offeredFor = "";     // emailul pentru care s-a cerut deja parola salvată (o dată pe deschidere)
+        bool passwordFromStore;     // parola vine din Google Password Manager: nu mai întrebăm dacă o salvăm
+        string pendingSaveEmail, pendingSavePassword;   // cont nou: parola se salvează după ce scrie codul
 
         bool registerMode;
         bool busy;
@@ -88,6 +96,9 @@ namespace ThreeTimes.UI
             codeField = root.Q<TextField>("account-code-field");
             newPasswordField = root.Q<TextField>("account-new-password");
             forgot = root.Q<Button>("account-forgot");
+            googleButton = root.Q<Button>("account-google");
+            generateButton = root.Q<Button>("account-generate");
+            passwordShow = root.Q<Button>("account-password-show");
             codeSubmit = root.Q<Button>("account-code-submit");
             codeResend = root.Q<Button>("account-code-resend");
             codeCancel = root.Q<Button>("account-code-cancel");
@@ -99,7 +110,13 @@ namespace ThreeTimes.UI
             passwordField.isPasswordField = true;
             passwordField.maskChar = '•';
             passwordField.maxLength = 72;
-            passwordField.RegisterValueChangedCallback(_ => UpdateStrength());
+            passwordField.RegisterValueChangedCallback(_ =>
+            {
+                passwordFromStore = false;
+                UpdateStrength();
+            });
+            // Treci de la email la parolă: dacă ai o parolă salvată pentru emailul scris, telefonul ți-o propune.
+            passwordField.RegisterCallback<FocusInEvent>(_ => OfferSavedPassword());
             emailField.RegisterValueChangedCallback(_ => UpdateStrength());
             firstNameField.RegisterValueChangedCallback(_ => UpdateStrength());
             lastNameField.RegisterValueChangedCallback(_ => UpdateStrength());
@@ -112,8 +129,8 @@ namespace ThreeTimes.UI
 
             root.Q<Button>("account-back").clicked += Close;
             skip.clicked += Close;
-            tabLogin.clicked += () => SetRegisterMode(false);
-            tabRegister.clicked += () => SetRegisterMode(true);
+            tabLogin.clicked += () => SwitchTab(false);
+            tabRegister.clicked += () => SwitchTab(true);
             submit.clicked += Submit;
             logout.clicked += Logout;
             delete.clicked += () =>
@@ -125,6 +142,8 @@ namespace ThreeTimes.UI
             deleteCancel.clicked += HideConfirm;
             deleteConfirm.clicked += DeleteAccount;
             forgot.clicked += ForgotPassword;
+            googleButton.clicked += ContinueWithGoogle;
+            generateButton.clicked += GeneratePassword;
             PasswordToggle(passwordField, root.Q<Button>("account-password-show"));
             PasswordToggle(newPasswordField, root.Q<Button>("account-new-password-show"));
             // Enter trimite formularul (intră în cont / creează contul / confirmă codul).
@@ -184,18 +203,41 @@ namespace ThreeTimes.UI
         public void Open()
         {
             UIRouter.SetVisible(screen, true);
+            offeredFor = "";
             ShowState();
             if (AccountSession.IsSignedIn) Refresh();
         }
 
+        /// <summary>
+        /// Închide ecranul. Formularul se golește de tot (decis 23 dec): cine revine la Cont o ia de la capăt, pe
+        /// „Intră în cont”, fără numele, emailul sau codul scrise înainte.
+        /// </summary>
         public void Close()
         {
             if (!IsOpen) return;
             BlurAll();
+            ResetForm();
+            UIRouter.SetVisible(screen, false);
+        }
+
+        void ResetForm()
+        {
+            firstNameField.value = "";
+            lastNameField.value = "";
+            emailField.value = "";
             passwordField.value = "";
+            codeField.value = "";
             newPasswordField.value = "";
             HidePasswords();
-            UIRouter.SetVisible(screen, false);
+            ShowError(null);
+            ShowCodeError(null);
+            codeMode = CodeMode.None;
+            codeEmail = "";
+            pendingSaveEmail = pendingSavePassword = null;
+            passwordFromStore = false;
+            offeredFor = "";
+            SetRegisterMode(false);
+            ShowState();
         }
 
         /// <summary>Butonul „Înapoi” de pe Android: întâi renunță la ștergere, apoi închide ecranul.</summary>
@@ -233,6 +275,24 @@ namespace ThreeTimes.UI
             }
         }
 
+        /// <summary>
+        /// Atingi cealaltă filă: formularul pornește de la zero (decis 23 dec), fără emailul, parola (nici cea generată)
+        /// sau numele scrise în fila de dinainte.
+        /// </summary>
+        void SwitchTab(bool register)
+        {
+            if (busy || register == registerMode) return;
+            BlurAll();
+            firstNameField.value = "";
+            lastNameField.value = "";
+            emailField.value = "";
+            passwordField.value = "";
+            HidePasswords();
+            passwordFromStore = false;
+            offeredFor = "";
+            SetRegisterMode(register);
+        }
+
         /// <summary>„Intră în cont” sau „Cont nou”: alte câmpuri, alt titlu, alt buton.</summary>
         void SetRegisterMode(bool register)
         {
@@ -245,6 +305,7 @@ namespace ThreeTimes.UI
                 : "Intră cu emailul și parola contului tău.";
             UIRouter.SetVisible(names, register);
             UIRouter.SetVisible(forgot, !register);
+            UIRouter.SetVisible(generateButton, register);
             UIRouter.SetVisible(strength, register && !string.IsNullOrEmpty(passwordField.value));
             submit.text = register ? "Creează contul" : "Intră în cont";
             UIRouter.SetVisible(error, false);
@@ -326,6 +387,9 @@ namespace ThreeTimes.UI
                 SetBusy(false, null);
                 if (needsCode)
                 {
+                    // Parola se poate salva abia după ce contul e activ (după cod).
+                    pendingSaveEmail = email;
+                    pendingSavePassword = passwordFromStore ? null : password;
                     passwordField.value = "";
                     ShowCode(CodeMode.Verify, email);
                     TestLog.Add(register ? "Cont creat, aștept codul din email" : "Cont neverificat, cod trimis");
@@ -336,18 +400,186 @@ namespace ThreeTimes.UI
                     ShowError(message);
                     return;
                 }
+                bool fromStore = passwordFromStore;
                 passwordField.value = "";
                 ShowState();
                 ShowAccount(info);
                 TestLog.Add(register ? "Cont creat" : "Autentificare reușită");
-                Close();
-                SignedIn?.Invoke();
-                router.Toast(register ? "Contul e gata. Urmele de pe telefonul acesta au trecut în cont."
-                                      : (info.firstName?.Length > 0 ? $"Bine ai revenit, {info.firstName}!" : "Ai intrat în cont."), 4f);
+                if (!fromStore) OfferSave(email, password);
+                FinishSignIn(register ? "Contul e gata. Urmele de pe telefonul acesta au trecut în cont."
+                                      : (info.firstName?.Length > 0 ? $"Bine ai revenit, {info.firstName}!" : "Ai intrat în cont."));
             };
             host.StartCoroutine(register
                 ? AccountApi.Register(first, last, email, password, done)
                 : AccountApi.Login(email, password, done));
+        }
+
+        // ---------------------------------------------------------------- Google și parolele salvate
+
+        /// <summary>„Continuă cu Google”: fereastra Google de pe telefon → tokenul → serverul (cont găsit, legat sau nou).</summary>
+        void ContinueWithGoogle()
+        {
+            if (busy) return;
+            if (!ServerSettings.IsConfigured)
+            {
+                ShowError("Contul are nevoie de server: pune adresa lui în Meniu, la „Server”.");
+                return;
+            }
+            if (!DeviceCredentials.Supported)
+            {
+                ShowError("„Continuă cu Google” merge doar în aplicația de pe telefon.");
+                return;
+            }
+            BlurAll();
+            SetBusy(true, null);
+            googleButton.text = "Se deschide Google…";
+            host.StartCoroutine(AccountApi.GoogleClientId((clientId, error) =>
+            {
+                if (string.IsNullOrEmpty(clientId))
+                {
+                    GoogleDone();
+                    ShowError(error ?? "Conectarea cu Google nu e încă pornită pe server.");
+                    return;
+                }
+                DeviceCredentials.SignInWithGoogle(clientId, (kind, token, _) =>
+                {
+                    if (kind == "cancelled")
+                    {
+                        GoogleDone();
+                        return;
+                    }
+                    if (kind == "none")
+                    {
+                        GoogleDone();
+                        ShowError("Pe telefon nu e niciun cont Google. Adaugă unul din Setări → Conturi.");
+                        return;
+                    }
+                    if (kind != "google")
+                    {
+                        GoogleDone();
+                        TestLog.Add($"Google: {token}");
+                        ShowError("Google n-a răspuns. Mai încearcă o dată.");
+                        return;
+                    }
+                    googleButton.text = "Se intră în cont…";
+                    host.StartCoroutine(AccountApi.Google(token, (info, message, __) =>
+                    {
+                        GoogleDone();
+                        if (info == null)
+                        {
+                            ShowError(message);
+                            return;
+                        }
+                        ShowState();
+                        ShowAccount(info);
+                        TestLog.Add("Autentificare cu Google");
+                        FinishSignIn(info.firstName?.Length > 0 ? $"Bine ai venit, {info.firstName}!" : "Ai intrat în cont cu Google.");
+                    }));
+                });
+            }));
+        }
+
+        void GoogleDone()
+        {
+            SetBusy(false, null);
+            googleButton.text = "Continuă cu Google";
+        }
+
+        /// <summary>„Generează o parolă” (cont nou): patru cuvinte și două cifre, arătată ca s-o poți vedea.</summary>
+        void GeneratePassword()
+        {
+            if (busy) return;
+            passwordField.value = PasswordGenerator.Words4();
+            passwordField.isPasswordField = false;
+            if (passwordShow != null) passwordShow.text = "Ascunde";
+            ShowError(null);
+            router.Toast(DeviceCredentials.Supported
+                ? "Am pus o parolă puternică. După ce îți activezi contul, telefonul te întreabă dacă o salvezi."
+                : "Am pus o parolă puternică. Noteaz-o undeva sigur.", 4f);
+        }
+
+        /// <summary>
+        /// După ce ai scris emailul și treci la parolă (decis 23 dec): parola salvată pentru emailul acesta, dacă există
+        /// (pe un telefon cu mai multe conturi apare doar cel scris). Altfel nu apare nimic și o scrii tu.
+        /// </summary>
+        void OfferSavedPassword()
+        {
+            if (!DeviceCredentials.Supported || registerMode || codeMode != CodeMode.None || busy) return;
+            if (!ServerSettings.IsConfigured || !string.IsNullOrEmpty(passwordField.value)) return;
+            string typed = (emailField.value ?? "").Trim().ToLowerInvariant();
+            if (typed.Length == 0 || !typed.Contains("@") || !typed.Contains(".") || typed == offeredFor) return;
+            // Samsung Pass ignoră filtrul pe email și arată orice parolă salvată pentru 3Times: întrebăm doar pentru
+            // emailurile a căror parolă știm că a fost salvată de pe telefonul acesta (decis 23 dec).
+            if (!SavedLogins.Has(typed)) return;
+            offeredFor = typed;
+            DeviceCredentials.GetSavedPassword(typed, (kind, email, password) =>
+            {
+                // În jurnal: ce a răspuns telefonul (ca să vedem și cum se poartă Samsung Pass / Google).
+                TestLog.Add(kind == "password" ? "Parolă salvată găsită"
+                          : kind == "none" ? "Nicio parolă salvată pentru 3Times"
+                          : kind == "cancelled" ? "Parola salvată: fereastra închisă"
+                          : $"Parola salvată: {kind} {email}");
+                if (kind != "password")
+                {
+                    // Fereastra s-a închis (sau n-a fost nimic): câmpul de parolă își ia înapoi cursorul și tastatura.
+                    if (IsOpen && !AccountSession.IsSignedIn && !busy)
+                        passwordField.schedule.Execute(() => passwordField.Focus()).StartingIn(150);
+                    return;
+                }
+                if (!IsOpen || AccountSession.IsSignedIn || busy || registerMode) return;
+                if (!string.Equals((email ?? "").Trim(), typed, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Ai ales parola altui cont: nu intrăm cu ea.
+                    ShowError($"Parola aleasă e pentru {email}. Pentru {typed}, scrie parola.");
+                    return;
+                }
+                SavedLogins.Add(typed);
+                BlurAll();
+                emailField.SetValueWithoutNotify(email);
+                passwordField.SetValueWithoutNotify(password);
+                passwordFromStore = true;
+                // Câmpurile se completează; „Intră în cont” îl apeși tu (decis 23 dec).
+                ShowError(null);
+            });
+        }
+
+        /// <summary>
+        /// După intrarea în cont: „Se verifică…” mai rămâne o secundă, apoi direct în Prezent, cu mesajul de bun venit
+        /// jos (decis 23 dec).
+        /// </summary>
+        void FinishSignIn(string message)
+        {
+            SetBusy(true, "Se verifică…");
+            host.StartCoroutine(AfterDelay(1f, () =>
+            {
+                SetBusy(false, null);
+                if (!AccountSession.IsSignedIn) return;
+                Close();
+                SignedIn?.Invoke();
+                router.Toast(message, 4f);
+            }));
+        }
+
+        static IEnumerator AfterDelay(float seconds, Action action)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            action?.Invoke();
+        }
+
+        /// <summary>„Salvezi parola?” (Google Password Manager), după ce intri cu emailul și parola.</summary>
+        void OfferSave(string email, string password)
+        {
+            if (!DeviceCredentials.Supported || string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password)) return;
+            DeviceCredentials.SavePassword(email, password, (kind, detail, _) =>
+            {
+                if (kind == "saved")
+                {
+                    SavedLogins.Add(email);
+                    TestLog.Add("Parolă salvată (Google / Samsung Pass)");
+                }
+                else if (kind == "cancelled") TestLog.Add("Salvarea parolei: refuzată");
+                else if (kind == "error") TestLog.Add($"Salvarea parolei n-a mers: {detail}");
+            });
         }
 
         // ---------------------------------------------------------------- codul primit pe email
@@ -468,10 +700,12 @@ namespace ThreeTimes.UI
                 ShowState();
                 ShowAccount(info);
                 TestLog.Add(reset ? "Parolă schimbată" : "Email verificat, cont activ");
-                Close();
-                SignedIn?.Invoke();
-                router.Toast(reset ? "Parola e schimbată. Ai intrat în cont."
-                                   : "Emailul e verificat. Contul e gata, iar urmele de pe telefonul acesta au trecut în cont.", 4f);
+                if (reset) OfferSave(codeEmail, password);
+                else if (pendingSaveEmail == codeEmail && !string.IsNullOrEmpty(pendingSavePassword))
+                    OfferSave(codeEmail, pendingSavePassword);
+                pendingSaveEmail = pendingSavePassword = null;
+                FinishSignIn(reset ? "Parola e schimbată. Ai intrat în cont."
+                                   : "Emailul e verificat. Contul e gata, iar urmele de pe telefonul acesta au trecut în cont.");
             };
             host.StartCoroutine(reset
                 ? AccountApi.ResetPassword(codeEmail, code, password, done)
@@ -556,6 +790,7 @@ namespace ThreeTimes.UI
             ShowState();
             TestLog.Add("Deconectare");
             router.Toast("Te-ai deconectat. Urmele tale rămân în cont.", 3f);
+            offeredFor = "";
         }
 
         void DeleteAccount()
@@ -603,6 +838,8 @@ namespace ThreeTimes.UI
             deleteConfirm.SetEnabled(!on);
             deleteCancel.SetEnabled(!on);
             forgot.SetEnabled(!on);
+            googleButton.SetEnabled(!on);
+            generateButton.SetEnabled(!on);
             codeSubmit.SetEnabled(!on);
             codeResend.SetEnabled(!on);
             codeCancel.SetEnabled(!on);
@@ -649,5 +886,32 @@ namespace ThreeTimes.UI
         }
 
         static bool IsVisible(VisualElement e) => e != null && !e.ClassListContains("hidden");
+    }
+
+    /// <summary>
+    /// Emailurile a căror parolă a fost salvată (Google / Samsung Pass) de pe telefonul acesta, în PlayerPrefs. Parola
+    /// salvată se propune doar pentru ele (Samsung Pass nu respectă filtrul pe email al Credential Manager).
+    /// </summary>
+    static class SavedLogins
+    {
+        const string Key = "saved-logins";
+
+        public static bool Has(string email) => Load().Contains(Norm(email));
+
+        public static void Add(string email)
+        {
+            string e = Norm(email);
+            if (e.Length == 0) return;
+            var all = Load();
+            if (!all.Add(e)) return;
+            PlayerPrefs.SetString(Key, string.Join("\n", all));
+            PlayerPrefs.Save();
+        }
+
+        static System.Collections.Generic.HashSet<string> Load() =>
+            new System.Collections.Generic.HashSet<string>(
+                PlayerPrefs.GetString(Key, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
+
+        static string Norm(string email) => (email ?? "").Trim().ToLowerInvariant();
     }
 }

@@ -281,6 +281,12 @@ namespace ThreeTimes.UI
                 else router.Toast("Urmele nu sunt încă legate în scenă: rulează Tools → 3Times → 3.");
             };
             root.Q<Button>("about-back").clicked += CloseAbout;
+            // Emailul de contact (23 dec): deschide aplicația de email a telefonului, cu adresa completată.
+            void WriteToUs() => Application.OpenURL("mailto:3times.app@gmail.com?subject=3Times");
+            var aboutEmail = root.Q<Button>("about-email");
+            if (aboutEmail != null) aboutEmail.clicked += WriteToUs;
+            var contactDirect = root.Q<Button>("contact-direct");
+            if (contactDirect != null) contactDirect.clicked += WriteToUs;
             root.Q<Button>("onboarding-lang").clicked += () => router.Toast("Versiunea în engleză vine mai târziu.");
 
             // Acțiuni

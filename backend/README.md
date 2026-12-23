@@ -201,6 +201,28 @@ Tokenul primit se trimite la orice cerere ca `Authorization: Bearer <token>` (ș
 expirat sau necunoscut e ignorat la urme și dă 401 la `/api/v1/account`. Parola se păstrează doar ca bcrypt; la
 înregistrare, parola slabă e refuzată (aceleași reguli ca indicatorul din aplicație: `account/PasswordStrength.java`). În bază, tokenul stă doar ca SHA-256; sesiunea ține un an sau până la deconectare.
 
+### Conectarea cu Google și parolele salvate (22 dec)
+
+„Continuă cu Google” (ecranul Cont): pe telefon se deschide fereastra Google (Android Credential Manager,
+`3Timesapp/Assets/Plugins/Android/ThreeTimesCredentials.androidlib`); aplicația trimite tokenul la
+`POST /api/v1/account/google {"idToken"}`, iar serverul îl verifică la Google (`account/GoogleTokenVerifier`: e pentru
+clientul nostru, emis de Google, cu emailul verificat). Contul se găsește după id-ul Google, apoi după email (contul
+existent cu același email se **leagă** de Google; dacă emailul lui nu fusese verificat, parola veche se scoate), altfel
+se face unul nou, cu prenumele și numele din Google, fără cod pe email.
+
+Serverul are nevoie de ID-ul clientului **Web** din Google Cloud, în `backend/.env`:
+
+```
+GOOGLE_CLIENT_ID=123456789-abc.apps.googleusercontent.com
+```
+
+Aplicația îl ia de la `GET /api/v1/account/google/config`. În Google Cloud mai trebuie un client **Android** (pachetul
+`com.threetimes.app` + amprenta SHA-1 a cheii cu care se face build-ul), altfel fereastra Google nu pornește.
+
+Tot prin Credential Manager, doar pe telefon: după autentificarea cu email și parolă, Android întreabă dacă salvează
+parola în Google Password Manager; la deschiderea „Intră în cont”, parola salvată pentru 3Times e propusă singură
+(și se intră în cont); la „Cont nou”, „Generează o parolă” pune o parolă din patru cuvinte și două cifre.
+
 ### Codurile pe email
 
 Un cont nou cu email + parolă se poate folosi doar după ce omul scrie codul de 6 cifre primit pe email (dovada că

@@ -60,6 +60,24 @@ namespace ThreeTimes.UI
             initialized = true;
 
             Root = GetComponent<UIDocument>().rootVisualElement;
+            // Pe telefon se scrie direct în câmp, fără bara albă cu „OK” de deasupra tastaturii (decis 23 dec).
+            // Pe Android, Unity o ascunde sigur la câmpurile cu un rând; la cele cu mai multe rânduri poate rămâne.
+            Root.Query<TextField>().ForEach(field =>
+            {
+                field.hideMobileInput = true;
+                // Atingerea pune cursorul unde atingi, fără să selecteze tot textul (23 dec).
+                field.selectAllOnFocus = false;
+                field.selectAllOnMouseUp = false;
+                // Câmpul activ urcă deasupra tastaturii (după atingere, nu după ce „spune” Unity despre tastatură).
+                field.RegisterCallback<FocusInEvent>(_ => OnFieldFocus(field));
+                field.RegisterCallback<FocusOutEvent>(_ => OnFieldBlur(field));
+            });
+            // Barele de scroll nu se văd nicăieri; se derulează la fel cu degetul (decis 23 dec).
+            Root.Query<ScrollView>().ForEach(view =>
+            {
+                view.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+                view.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            });
 
             screens[AppState.Splash] = Root.Q("screen-splash");
             screens[AppState.Onboarding] = Root.Q("screen-onboarding");
@@ -221,9 +239,134 @@ namespace ThreeTimes.UI
 
         // ---------------------------------------------------------------- zona sigură
 
+        // Tastatura telefonului (decis 23 dec):
+        //  - când atingi un câmp, aplicația presupune că se deschide tastatura și aduce câmpul deasupra ei: zona care
+        //    se derulează primește spațiu jos și se derulează singură; o foaie fără derulare (Orașul visat, Propune)
+        //    urcă. Când ieși din câmp, totul revine. (Nu ne bazăm pe TouchScreenKeyboard.visible: cu scrierea direct
+        //    în câmp, pe unele telefoane răspunde mereu „nu”.)
+        //  - dacă Unity spune totuși că tastatura s-a închis (Înapoi, trasă în jos, „Done”), câmpul se dezactivează,
+        //    ca la următoarea atingere tastatura să se deschidă din nou.
+        bool keyboardWasOpen;
+        float keyboardClosedAt = -1f;
+        TextField activeField;
+        float adjustUntil, resetAt = -1f, logAt = -1f;
+        VisualElement keyboardPadded, keyboardShifted;
+        StyleLength paddedOriginal;
+
+        void OnFieldFocus(TextField field)
+        {
+            if (!Application.isMobilePlatform) return;
+            activeField = field;
+            resetAt = -1f;
+            // Tastatura apare în câteva zecimi de secundă: o clipă aducem câmpul deasupra ei, apoi derulezi liber.
+            adjustUntil = Time.unscaledTime + 0.8f;
+            logAt = Time.unscaledTime + 0.5f;
+        }
+
+        void OnFieldBlur(TextField field)
+        {
+            if (!Application.isMobilePlatform || activeField != field) return;
+            activeField = null;
+            // Puțin mai târziu: dacă treci direct în alt câmp, nu coborâm ecranul degeaba.
+            resetAt = Time.unscaledTime + 0.15f;
+        }
+
+        void WatchKeyboard()
+        {
+            if (!Application.isMobilePlatform) return;
+            float now = Time.unscaledTime;
+
+            if (activeField != null && now < adjustUntil) KeepFieldAboveKeyboard(activeField);
+            if (resetAt > 0f && now >= resetAt)
+            {
+                resetAt = -1f;
+                if (activeField == null) ResetKeyboardSpace();
+            }
+            if (logAt > 0f && now >= logAt)
+            {
+                // În Jurnal de test: ce spune telefonul despre tastatură (ca să nu ghicim dacă ceva nu merge).
+                logAt = -1f;
+                ThreeTimes.Data.TestLog.Add($"Tastatura: deschisă {(TouchScreenKeyboard.visible ? "da" : "nu")}, " +
+                                            $"înălțime {TouchScreenKeyboard.area.height:0} px din {Screen.height}");
+            }
+
+            bool open = TouchScreenKeyboard.visible;
+            if (open)
+            {
+                keyboardWasOpen = true;
+                keyboardClosedAt = -1f;
+                return;
+            }
+            if (!keyboardWasOpen) return;
+            // Așteptăm o clipă: la trecerea de la un câmp la altul tastatura poate „clipi” închisă.
+            if (keyboardClosedAt < 0f) keyboardClosedAt = now;
+            if (now - keyboardClosedAt < 0.3f) return;
+            keyboardWasOpen = false;
+            keyboardClosedAt = -1f;
+            activeField?.Blur();
+        }
+
+        /// <summary>Câmpul activ, deasupra tastaturii (cu 16 unități libere sub el).</summary>
+        void KeepFieldAboveKeyboard(TextField field)
+        {
+            float panelHeight = Root.layout.height;
+            if (field == null || float.IsNaN(panelHeight) || panelHeight <= 0f || Screen.height <= 0) return;
+
+            // Înălțimea tastaturii; unele telefoane n-o spun: atunci cam 40% din ecran.
+            float keyboardPixels = TouchScreenKeyboard.area.height;
+            if (keyboardPixels <= 1f) keyboardPixels = Screen.height * 0.4f;
+            float keyboard = keyboardPixels * panelHeight / Screen.height;
+            float visibleBottom = panelHeight - keyboard - 16f;
+            float overlap = field.worldBound.yMax - visibleBottom;
+
+            var scroll = field.GetFirstAncestorOfType<ScrollView>();
+            if (scroll != null)
+            {
+                if (keyboardPadded != scroll.contentContainer)
+                {
+                    ResetKeyboardSpace();
+                    keyboardPadded = scroll.contentContainer;
+                    paddedOriginal = keyboardPadded.style.paddingBottom;
+                }
+                keyboardPadded.style.paddingBottom = keyboard + 24f;
+                if (overlap > 1f) scroll.scrollOffset = new Vector2(scroll.scrollOffset.x, scroll.scrollOffset.y + overlap);
+                return;
+            }
+
+            // Fără derulare: urcăm foaia (primul părinte poziționat absolut).
+            var sheet = field.parent;
+            while (sheet != null && sheet.resolvedStyle.position != Position.Absolute) sheet = sheet.parent;
+            if (sheet == null) return;
+            if (keyboardShifted != sheet)
+            {
+                ResetKeyboardSpace();
+                keyboardShifted = sheet;
+            }
+            if (Mathf.Abs(overlap) > 1f)
+            {
+                float shift = Mathf.Min(0f, sheet.resolvedStyle.translate.y - overlap);
+                sheet.style.translate = new Translate(0, shift);
+            }
+        }
+
+        void ResetKeyboardSpace()
+        {
+            if (keyboardPadded != null)
+            {
+                keyboardPadded.style.paddingBottom = paddedOriginal;
+                keyboardPadded = null;
+            }
+            if (keyboardShifted != null)
+            {
+                keyboardShifted.style.translate = StyleKeyword.Null;
+                keyboardShifted = null;
+            }
+        }
+
         void Update()
         {
             if (!initialized || Root == null || Root.panel == null) return;
+            WatchKeyboard();
 
             var panelSize = Root.layout.size;
             if (float.IsNaN(panelSize.x) || panelSize.x <= 0f) return;

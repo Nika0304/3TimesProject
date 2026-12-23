@@ -49,6 +49,47 @@ public class AccountRepository {
         return one("SELECT * FROM app_user WHERE email = :v", email);
     }
 
+    public Optional<User> byGoogle(String sub) {
+        return one("SELECT * FROM app_user WHERE google_sub = :v", sub);
+    }
+
+    /** Cont nou făcut cu Google: fără parolă, cu emailul deja verificat (de Google). */
+    public boolean insertGoogle(UUID id, String firstName, String lastName, String email, String sub) {
+        try {
+            jdbc.update("""
+                    INSERT INTO app_user (id, first_name, last_name, email, google_sub, email_verified)
+                    VALUES (:id, :first, :last, :email, :sub, TRUE)
+                    """, new MapSqlParameterSource()
+                    .addValue("id", id).addValue("first", firstName).addValue("last", lastName)
+                    .addValue("email", email).addValue("sub", sub));
+            return true;
+        } catch (DuplicateKeyException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Leagă contul Google de un cont existent cu același email (decis 22 dec). Dacă emailul nu fusese verificat,
+     * parola de atunci se scoate: n-a dovedit nimeni că e a proprietarului emailului (altfel cineva ar putea face cont
+     * cu emailul altuia și, după ce acesta intră cu Google, să intre și el cu parola lui).
+     */
+    public void linkGoogle(UUID id, String sub, boolean wasVerified) {
+        jdbc.update("""
+                UPDATE app_user SET google_sub = :sub, email_verified = TRUE
+                %s
+                WHERE id = :id
+                """.formatted(wasVerified ? "" : ", password_hash = NULL"),
+                new MapSqlParameterSource().addValue("id", id).addValue("sub", sub));
+    }
+
+    /** Numele din Google, doar dacă contul nu are încă unul. */
+    public void fillName(UUID id, String firstName, String lastName) {
+        jdbc.update("""
+                UPDATE app_user SET first_name = COALESCE(first_name, :first), last_name = COALESCE(last_name, :last)
+                WHERE id = :id
+                """, new MapSqlParameterSource().addValue("id", id).addValue("first", firstName).addValue("last", lastName));
+    }
+
     public Optional<User> byId(UUID id) {
         return one("SELECT * FROM app_user WHERE id = :v", id);
     }

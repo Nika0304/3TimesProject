@@ -40,6 +40,14 @@ public final class AccountDtos {
         }
     }
 
+    /** „Continuă cu Google”: tokenul primit de la Google pe telefon. */
+    public record GoogleRequest(String idToken) {
+    }
+
+    /** Pentru „Continuă cu Google”: ID-ul clientului Web (gol dacă serverul nu are Google pornit). */
+    public record GoogleConfig(String clientId) {
+    }
+
     /** Doar emailul: cere alt cod de verificare / cod pentru parola nouă. */
     public record EmailRequest(String email) {
     }

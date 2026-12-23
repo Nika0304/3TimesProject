@@ -1,0 +1,5 @@
+# Clasa chemată din C# (AndroidJavaClass / AndroidJavaProxy) nu trebuie redenumită.
+-keep class com.threetimes.credentials.** { *; }
+# Credential Manager găsește implementarea Play Services prin reflecție.
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }
