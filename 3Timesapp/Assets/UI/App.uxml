@@ -531,7 +531,7 @@
                 <ui:VisualElement class="segments map-tabs">
                     <ui:Button name="map-tab-all" text="Urme" class="seg seg--active" />
                     <ui:Button name="map-tab-mood" text="Emoții" class="seg" />
-                    <ui:Button name="map-tab-dreams" text="Visat" class="seg" />
+                    <ui:Button name="map-tab-dreams" text="Idei" class="seg" />
                     <ui:Button name="map-tab-mine" text="Harta mea" class="seg" />
                 </ui:VisualElement>
                 <ui:VisualElement class="grow" picking-mode="Ignore" />
@@ -545,7 +545,8 @@
                 <ui:Label text="© OpenStreetMap contributors, © CARTO" class="map-attribution" picking-mode="Ignore" />
                 <!-- Harta emoțiilor: cele mai dese emoții și banda timpului (MapMood) -->
                 <ui:VisualElement name="map-dreams-panel" class="map-card map-dreams hidden">
-                    <ui:Label name="map-dreams-title" text="Cele mai dorite schimbări" class="route-map__title" />
+                    <ui:Label name="map-dreams-title" text="Orașul visat" class="route-map__title" />
+                    <ui:Label text="Ce și-ar dori oamenii în oraș: cele mai votate idei." class="caption map-dreams__sub" />
                     <ui:Label name="map-dreams-body" text="" class="body map-dreams__body" />
                 </ui:VisualElement>
                 <ui:VisualElement name="map-mood-panel" class="map-card map-mood hidden">

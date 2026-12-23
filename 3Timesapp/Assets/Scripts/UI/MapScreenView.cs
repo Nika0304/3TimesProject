@@ -95,6 +95,10 @@ namespace ThreeTimes.UI
         // „Harta mea”: doar urmele contului; zona hărții se lărgește cât să le cuprindă
         bool mineMode;
         bool hasMineBounds;
+        // Unde era harta înainte de „Harta mea”, ca la întoarcere să revină acolo (nu la marginea zonei).
+        bool hasViewBeforeMine, followBeforeMine, movedBeforeMine;
+        double latBeforeMine, lngBeforeMine;
+        int zoomBeforeMine;
         double mineMinLat, mineMaxLat, mineMinLng, mineMaxLng;
 
         // Poziția ta
@@ -147,7 +151,7 @@ namespace ThreeTimes.UI
             Layout();
         }
 
-        /// <summary>Fila „Visat”: cele mai dorite schimbări din Orașul visat.</summary>
+        /// <summary>Fila „Idei”: cele mai dorite schimbări din Orașul visat.</summary>
         void SetDreams(bool on)
         {
             if (on == dreams.Active) return;
@@ -296,6 +300,7 @@ namespace ThreeTimes.UI
             }
             mineMode = false;
             hasMineBounds = false;
+            hasViewBeforeMine = false;
             if (mood.Active) mood.Show(false, 0, 0);
             if (dreams.Active) dreams.Show(false);
             UIRouter.SetVisible(markerLayer, true);
@@ -723,11 +728,27 @@ namespace ThreeTimes.UI
             markers.Clear();
             if (on)
             {
+                hasViewBeforeMine = true;
+                latBeforeMine = centerLat;
+                lngBeforeMine = centerLng;
+                zoomBeforeMine = zoom;
+                followBeforeMine = followMe;
+                movedBeforeMine = userMoved;
                 LoadMine();
             }
             else
             {
                 hasMineBounds = false;
+                if (hasViewBeforeMine)
+                {
+                    hasViewBeforeMine = false;
+                    centerLat = latBeforeMine;
+                    centerLng = lngBeforeMine;
+                    followMe = followBeforeMine;
+                    userMoved = movedBeforeMine;
+                    if (zoom != zoomBeforeMine) { zoom = zoomBeforeMine; ClearTileElements(); }
+                    Layout();
+                }
                 fetchedOnce = false;
                 fetching = false;
                 MaybeFetch();

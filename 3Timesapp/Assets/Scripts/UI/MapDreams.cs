@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace ThreeTimes.UI
 {
     /// <summary>
-    /// Harta → „Visat”: cele mai dorite schimbări din Orașul visat. Fiecare idee e un cerc cu numărul de voturi
+    /// Harta → „Idei”: cele mai dorite schimbări din Orașul visat. Fiecare idee e un cerc cu numărul de voturi
     /// (mai mare cu cât e mai dorită); jos, cardul spune primele trei sau, la atingere, ideea aleasă.
     /// </summary>
     public class MapDreams
@@ -43,7 +43,7 @@ namespace ThreeTimes.UI
             UIRouter.SetVisible(panel, Active);
             selected = null;
             if (!Active) return;
-            title.text = "Cele mai dorite schimbări";
+            title.text = "Orașul visat";
             body.text = "Se încarcă ideile…";
             host.StartCoroutine(DreamApi.Top(Limit, (list, error) =>
             {
@@ -96,7 +96,7 @@ namespace ThreeTimes.UI
                 lines.Add($"{i + 1}. {what}{phrase} ({Votes(idea.votes)})");
             }
             body.text = string.Join("\n", lines);
-            title.text = "Cele mai dorite schimbări";
+            title.text = "Orașul visat";
         }
 
         static string Short(string s) => s.Length <= 48 ? s : s.Substring(0, 46).TrimEnd() + "…";

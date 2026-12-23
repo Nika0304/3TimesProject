@@ -1,0 +1,5 @@
+# Copiază fișierul ca semnare.txt (în același folder) și completează-l.
+# semnare.txt și 3times.keystore NU intră în repo; le primești pe privat.
+parola=
+alias=3times
+# parola_alias= (dacă lipsește, e aceeași cu parola)

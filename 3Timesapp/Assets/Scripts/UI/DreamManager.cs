@@ -16,7 +16,7 @@ namespace ThreeTimes.UI
     /// <item>Ideile celorlalți din jur (sub ~120 m) apar la locul lor; atingi una și vezi fraza, câți și-o doresc,
     /// „Îmi doresc și eu”, „Raportează” (și „Șterge”, la ideile tale).</item>
     /// </list>
-    /// Pe hartă, fila „Visat” arată cele mai dorite schimbări (MapDreams). Se pornește singur la încărcarea scenei.
+    /// Pe hartă, fila „Idei” arată cele mai dorite schimbări (MapDreams). Se pornește singur la încărcarea scenei.
     /// </summary>
     public class DreamManager : MonoBehaviour
     {

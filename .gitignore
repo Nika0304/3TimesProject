@@ -12,6 +12,7 @@ desktop.ini
 .env
 *.keystore
 *.jks
+3Timesapp/Keystore/semnare.txt
 
 # Backend (Java / Gradle / Maven), pentru mai târziu
 backend/target/

@@ -1167,11 +1167,29 @@
 
 .map-tabs {
     align-self: center;
-    width: 240px;
     margin-top: 8px;
     background-color: rgba(255, 255, 255, 0.92);
     border-width: 1px;
     border-color: var(--line);
+}
+
+/* Filele hărții: fiecare cât textul ei, ca „Harta mea” să încapă; fila aleasă se vede pe piersică. */
+.map-tabs > .seg,
+.map-tabs > .seg:hover,
+.map-tabs > .seg:active {
+    flex-grow: 0;
+    flex-basis: auto;
+    padding-left: 14px;
+    padding-right: 14px;
+}
+.map-tabs > .seg--active,
+.map-tabs > .seg--active:hover,
+.map-tabs > .seg--active:active {
+    background-color: var(--peach-soft);
+}
+.map-dreams__sub {
+    margin-top: 2px;
+    margin-bottom: 6px;
 }
 
 /* ---------- harta: urme grupate ---------- */
