@@ -249,7 +249,8 @@ namespace ThreeTimes.UI
         bool keyboardWasOpen;
         float keyboardClosedAt = -1f;
         TextField activeField;
-        float adjustUntil, resetAt = -1f, logAt = -1f;
+        float adjustUntil, resetAt = -1f, logAt = -1f, focusedAt;
+        float lastKeyboard = -1f;
         VisualElement keyboardPadded, keyboardShifted;
         StyleLength paddedOriginal;
 
@@ -258,6 +259,9 @@ namespace ThreeTimes.UI
             if (!Application.isMobilePlatform) return;
             activeField = field;
             resetAt = -1f;
+            focusedAt = Time.unscaledTime;
+            lastKeyboard = -1f;
+            ThreeTimes.Platform.AndroidKeyboard.Burst();
             // Tastatura apare în câteva zecimi de secundă: o clipă aducem câmpul deasupra ei, apoi derulezi liber.
             adjustUntil = Time.unscaledTime + 0.8f;
             logAt = Time.unscaledTime + 0.5f;
@@ -276,7 +280,17 @@ namespace ThreeTimes.UI
             if (!Application.isMobilePlatform) return;
             float now = Time.unscaledTime;
 
-            if (activeField != null && now < adjustUntil) KeepFieldAboveKeyboard(activeField);
+            if (activeField != null)
+            {
+                // Tastatura își schimbă înălțimea (apare animat, apare bara de sugestii): ajustăm din nou.
+                float keyboard = KeyboardFraction();
+                if (keyboard > 0f && Mathf.Abs(keyboard - lastKeyboard) > 0.01f)
+                {
+                    lastKeyboard = keyboard;
+                    adjustUntil = Mathf.Max(adjustUntil, now + 0.3f);
+                }
+                if (now < adjustUntil) KeepFieldAboveKeyboard(activeField);
+            }
             if (resetAt > 0f && now >= resetAt)
             {
                 resetAt = -1f;
@@ -286,8 +300,9 @@ namespace ThreeTimes.UI
             {
                 // În Jurnal de test: ce spune telefonul despre tastatură (ca să nu ghicim dacă ceva nu merge).
                 logAt = -1f;
-                ThreeTimes.Data.TestLog.Add($"Tastatura: deschisă {(TouchScreenKeyboard.visible ? "da" : "nu")}, " +
-                                            $"înălțime {TouchScreenKeyboard.area.height:0} px din {Screen.height}");
+                float native = ThreeTimes.Platform.AndroidKeyboard.Fraction;
+                ThreeTimes.Data.TestLog.Add($"Tastatura: Android {(native < 0f ? "nu răspunde" : $"{native * 100f:0}% din ecran")}, " +
+                                            $"Unity {TouchScreenKeyboard.area.height:0} px din {Screen.height}");
             }
 
             bool open = TouchScreenKeyboard.visible;
@@ -312,11 +327,15 @@ namespace ThreeTimes.UI
             float panelHeight = Root.layout.height;
             if (field == null || float.IsNaN(panelHeight) || panelHeight <= 0f || Screen.height <= 0) return;
 
-            // Înălțimea tastaturii; unele telefoane n-o spun: atunci cam 40% din ecran.
-            float keyboardPixels = TouchScreenKeyboard.area.height;
-            if (keyboardPixels <= 1f) keyboardPixels = Screen.height * 0.4f;
-            float keyboard = keyboardPixels * panelHeight / Screen.height;
-            float visibleBottom = panelHeight - keyboard - 16f;
+            float fraction = KeyboardFraction();
+            if (fraction <= 0f)
+            {
+                // Android încă n-a arătat tastatura: așteptăm puțin, ca ecranul să nu se miște de două ori.
+                if (Time.unscaledTime - focusedAt < 0.6f) return;
+                fraction = 0.45f; // ultima rezervă, dacă telefonul nu spune nimic
+            }
+            float keyboard = fraction * panelHeight;
+            float visibleBottom = panelHeight - keyboard - 20f;
             float overlap = field.worldBound.yMax - visibleBottom;
 
             var scroll = field.GetFirstAncestorOfType<ScrollView>();
@@ -347,6 +366,17 @@ namespace ThreeTimes.UI
                 float shift = Mathf.Min(0f, sheet.resolvedStyle.translate.y - overlap);
                 sheet.style.translate = new Translate(0, shift);
             }
+        }
+
+        /// <summary>
+        /// Cât din ecran ocupă tastatura: întâi de la Android (exact), apoi de la Unity; 0 dacă nu se știe încă.
+        /// </summary>
+        static float KeyboardFraction()
+        {
+            float native = ThreeTimes.Platform.AndroidKeyboard.Fraction;
+            if (native > 0.05f) return native;
+            if (Screen.height > 0 && TouchScreenKeyboard.area.height > 1f) return TouchScreenKeyboard.area.height / Screen.height;
+            return 0f;
         }
 
         void ResetKeyboardSpace()

@@ -1,7 +1,11 @@
 package com.threetimes.credentials;
 
 import android.app.Activity;
+import android.graphics.Rect;
+import android.os.Build;
 import android.os.CancellationSignal;
+import android.view.View;
+import android.view.WindowInsets;
 
 import androidx.credentials.CreateCredentialResponse;
 import androidx.credentials.CreatePasswordRequest;
@@ -102,6 +106,33 @@ public final class CredentialsBridge {
                 callback.onResult("error", String.valueOf(t.getMessage()), "");
             }
         });
+    }
+
+    /**
+     * Cât din înălțimea ecranului ocupă acum tastatura (0 = închisă; 0,42 = 42%), întrebat direct la Android
+     * (Unity nu o spune când scriem direct în câmp). Android 11+: din WindowInsets; mai vechi: din zona rămasă
+     * vizibilă deasupra tastaturii. -1 dacă nu se poate afla.
+     */
+    public static float keyboardFraction(final Activity activity) {
+        try {
+            View root = activity.getWindow().getDecorView();
+            int height = root.getHeight();
+            if (height <= 0) return -1f;
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsets insets = root.getRootWindowInsets();
+                if (insets != null) {
+                    int ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                    return Math.max(0f, ime / (float) height);
+                }
+            }
+            Rect visible = new Rect();
+            root.getWindowVisibleDisplayFrame(visible);
+            int covered = height - visible.bottom;
+            // Sub 15% e bara de navigare, nu tastatura.
+            return covered > height * 0.15f ? covered / (float) height : 0f;
+        } catch (Throwable t) {
+            return -1f;
+        }
     }
 
     private static void get(Activity activity, GetCredentialRequest request, final Callback callback) {
