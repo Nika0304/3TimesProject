@@ -1058,7 +1058,7 @@
 
 /* ---------- Time postcard ---------- */
 
-.postcard-dim { background-color: rgba(31, 58, 95, 0.55); }
+.postcard-dim { background-color: rgba(31, 58, 95, 0.78); }
 .postcard-card {
     width: 100%;
     background-color: #FFFDF8;
@@ -1066,7 +1066,7 @@
     border-radius: 6px;   /* fără rotire: cartea se salvează exact cum e pe ecran, ca dreptunghi */
 }
 .postcard-photo {
-    height: 380px;
+    height: 340px;
     border-radius: 3px;
     background-color: var(--bg);
     -unity-background-scale-mode: scale-and-crop;
@@ -1098,6 +1098,49 @@
     -unity-background-scale-mode: scale-to-fit;
 }
 .postcard-actions { margin-top: 12px; }
+
+/* ---------- tripticul: același loc în Trecut, acum și visat ---------- */
+.triptych-title {
+    -unity-font: url("Fonts/Fraunces-Italic.ttf");
+    -unity-font-definition: initial;
+    font-size: 16px;
+    color: var(--ink);
+    margin: 0 0 8px 2px;
+    padding: 0;
+}
+.triptych-panels { width: 100%; }
+.triptych-panel { flex-grow: 1; flex-basis: 0; margin: 0 3px; align-items: stretch; }
+.triptych-photo {
+    height: 300px;
+    border-radius: 3px;
+    background-color: var(--bg);
+    -unity-background-scale-mode: scale-and-crop;
+}
+.triptych-word {
+    -unity-font: url("Fonts/Fraunces-Medium.ttf");
+    -unity-font-definition: initial;
+    font-size: 22px;
+    color: var(--ink);
+    -unity-text-align: middle-center;
+    margin: 6px 0 0 0;
+    padding: 0;
+}
+.triptych-word--past { color: #7A5A38; -unity-font: url("Fonts/Fraunces-Italic.ttf"); -unity-font-definition: initial; }
+.triptych-word--future { color: var(--future); }
+.triptych-caption { margin-top: 10px; }
+.triptych-btn { margin-top: 12px; }
+.postcard-delete { margin-top: 10px; }
+.postcard-delete-confirm { margin-top: 10px; }
+.postcard-delete-confirm__text { color: #FFFFFF; font-size: 14px; -unity-text-align: middle-center; margin: 0 0 8px 0; }
+.triptych-progress { justify-content: flex-end; align-items: center; padding-bottom: 120px; }
+.triptych-progress__label {
+    background-color: rgba(31, 42, 68, 0.88);
+    color: #FFFFFF;
+    font-size: 14px;
+    padding: 10px 18px;
+    border-radius: 20px;
+    margin: 0;
+}
 
 .postcards-empty { margin: 12px 0; }
 .postcards-grid { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }

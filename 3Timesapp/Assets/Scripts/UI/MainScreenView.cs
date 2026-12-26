@@ -319,6 +319,14 @@ namespace ThreeTimes.UI
                 PostcardRequested?.Invoke();
             };
             root.Q<Button>("menu-postcards").clicked += () => { CloseMenu(); postcard.OpenList(); };
+            triptychProgress = root.Q("triptych-progress");
+            triptychProgressLabel = root.Q<Label>("triptych-progress-label");
+            postcard.TriptychRequested += () =>
+            {
+                if (triptychRunning) return;
+                if (!CameraOn) { router.Toast("Pornește camera ca să faci tripticul."); return; }
+                StartCoroutine(TriptychRoutine());
+            };
 
             // Traseele ghidate: lista (Meniu → Trasee sau „Trasee” pe hartă) și harta cu drumul animat.
             routes = new RoutesView(root, r => { routeFromList = true; map.OpenRoute(r); });
@@ -366,6 +374,7 @@ namespace ThreeTimes.UI
             // (în Input System, „Înapoi” de pe Android e tasta Escape)
             var keyboard = Keyboard.current;
             if (!initialized || keyboard == null || !keyboard.escapeKey.wasPressedThisFrame) return;
+            if (triptychRunning) return;   // cât se face tripticul, „Înapoi” nu întrerupe nimic
             if (traceDetail.IsOpen) traceDetail.Close();
             else if (capsuleCard.IsOpen) capsuleCard.Close();
             else if (postcard.IsOpen) postcard.Close();
@@ -381,6 +390,56 @@ namespace ThreeTimes.UI
             else if (IsVisible(screenMenu)) CloseMenu();
             else if (Mode != TimeMode.Present) Select(TimeMode.Present);
             else BackOnHome();
+        }
+
+        // ---------------------------------------------------------------- tripticul
+
+        // Același loc în trei timpuri: aplicația trece singură prin Trecut, Prezent și Viitor, face câte o poză fără
+        // interfață în fiecare (după ce se așază clădirile, urmele și schițele) și le pune într-o carte poștală lată.
+        // Pauzele sunt pe măsura trecerilor: sepia ~1,4 s (plus derularea anului), tenta de viitor ~1,2 s.
+        const float TriptychPastWait = 3.2f, TriptychPresentWait = 1.8f, TriptychFutureWait = 3f;
+
+        bool triptychRunning;
+        VisualElement triptychProgress;
+        Label triptychProgressLabel;
+
+        IEnumerator TriptychRoutine()
+        {
+            triptychRunning = true;
+            var start = Mode;
+            Texture2D past = null, present = null, future = null;
+            string pastWord = "1900";
+            if (triptychProgress != null) UIRouter.SetVisible(triptychProgress, true);
+            try
+            {
+                Progress("Se developează tripticul · Trecut");
+                Select(TimeMode.Past);
+                yield return new WaitForSeconds(TriptychPastWait);
+                if (int.TryParse(modeWord.text, out int year)) pastWord = year.ToString();
+                yield return postcard.CaptureClean(t => past = t);
+
+                Progress("Se developează tripticul · acum");
+                Select(TimeMode.Present);
+                yield return new WaitForSeconds(TriptychPresentWait);
+                yield return postcard.CaptureClean(t => present = t);
+
+                Progress("Se developează tripticul · visat");
+                Select(TimeMode.Future);
+                yield return new WaitForSeconds(TriptychFutureWait);
+                yield return postcard.CaptureClean(t => future = t);
+            }
+            finally
+            {
+                if (Mode != start) Select(start);
+                if (triptychProgress != null) UIRouter.SetVisible(triptychProgress, false);
+                triptychRunning = false;
+            }
+            yield return postcard.ShowTriptych(past, pastWord, present, future);
+        }
+
+        void Progress(string text)
+        {
+            if (triptychProgressLabel != null) triptychProgressLabel.text = text;
         }
 
         // Pe ecranul principal, „Înapoi” de două ori (în 2 secunde) scoate din aplicație, ca la multe aplicații Android.

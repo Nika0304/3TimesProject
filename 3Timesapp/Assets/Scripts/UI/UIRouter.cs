@@ -232,6 +232,13 @@ namespace ThreeTimes.UI
                                       .StartingIn((long)(seconds * 1000));
         }
 
+        /// <summary>Ascunde imediat mesajul de jos (de ex. înainte de a salva o carte poștală din ecran).</summary>
+        public void HideToast()
+        {
+            toastHide?.Pause();
+            SetVisible(toast, false);
+        }
+
         public static void SetVisible(VisualElement element, bool visible)
         {
             if (element != null) element.EnableInClassList("hidden", !visible);
@@ -305,7 +312,11 @@ namespace ThreeTimes.UI
                                             $"Unity {TouchScreenKeyboard.area.height:0} px din {Screen.height}");
             }
 
-            bool open = TouchScreenKeyboard.visible;
+            if (activeField == null && !keyboardWasOpen) return;
+            // Dacă tastatura e deschisă: întâi întrebăm Android (pe Samsung, TouchScreenKeyboard.visible rămâne
+            // „deschisă” și după ce o închizi cu săgeata în jos, deci câmpul nu se dezactiva și nu se mai redeschidea).
+            float nativeNow = ThreeTimes.Platform.AndroidKeyboard.Fraction;
+            bool open = nativeNow >= 0f ? nativeNow > 0.05f : TouchScreenKeyboard.visible;
             if (open)
             {
                 keyboardWasOpen = true;

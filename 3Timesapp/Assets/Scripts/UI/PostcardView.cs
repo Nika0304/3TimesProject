@@ -29,11 +29,19 @@ namespace ThreeTimes.UI
         readonly Label word, place, date, emotionsLabel, listEmpty;
         readonly VisualElement vintageHead;
         readonly Label vintageGreeting, vintageTown, vintageYear;
-        readonly Button deleteButton;
+        readonly Button deleteButton, triptychButton;
+        readonly VisualElement deleteConfirm;
+        readonly VisualElement triptych, triptychPast, triptychPresent, triptychFuture;
+        readonly Label triptychPastWord, triptychPlace, triptychDate;
+        readonly List<Texture2D> triptychTextures = new List<Texture2D>();
+
+        /// <summary>„Fă un triptic”: MainScreenView trece prin cele trei timpuri și face pozele (TriptychRoutine).</summary>
+        public event Action TriptychRequested;
 
         Texture2D photoTexture, savedTexture;
         string current;   // numele fișierului cărții afișate
         bool busy;
+        bool freshPresent;  // cartea afișată e una nouă, din Prezent: din ea se poate face un triptic
 
         public bool IsOpen { get; private set; }
         public bool ListOpen => !screenList.ClassListContains("hidden");
@@ -66,10 +74,35 @@ namespace ThreeTimes.UI
             vintageTown = root.Q<Label>("postcard-vintage-town");
             vintageYear = root.Q<Label>("postcard-vintage-year");
 
+            triptych = root.Q("postcard-triptych");
+            triptychPast = root.Q("triptych-photo-past");
+            triptychPresent = root.Q("triptych-photo-present");
+            triptychFuture = root.Q("triptych-photo-future");
+            triptychPastWord = root.Q<Label>("triptych-word-past");
+            triptychPlace = root.Q<Label>("triptych-place");
+            triptychDate = root.Q<Label>("triptych-date");
+            triptychButton = root.Q<Button>("postcard-triptych-btn");
+            if (triptychButton != null)
+                triptychButton.clicked += () =>
+                {
+                    if (busy) return;
+                    Close();
+                    TriptychRequested?.Invoke();
+                };
+
             root.Q<Button>("postcard-close").clicked += Close;
             root.Q<Button>("postcard-share").clicked += Share;
             root.Q<Button>("postcard-save").clicked += SaveToGallery;
-            deleteButton.clicked += DeleteCurrent;
+            deleteConfirm = root.Q("postcard-delete-confirm");
+            // „Șterge din aplicație” întreabă întâi: „Ștergi cartea poștală din aplicație?” Nu / Da, șterge.
+            deleteButton.clicked += () =>
+            {
+                if (busy || current == null) return;
+                UIRouter.SetVisible(deleteButton, false);
+                UIRouter.SetVisible(deleteConfirm, true);
+            };
+            root.Q<Button>("postcard-delete-no").clicked += HideDeleteConfirm;
+            root.Q<Button>("postcard-delete-yes").clicked += () => { HideDeleteConfirm(); DeleteCurrent(); };
             root.Q<Button>("postcards-back").clicked += CloseList;
         }
 
@@ -129,35 +162,47 @@ namespace ThreeTimes.UI
             }
             else
             {
-                place.text = PlaceName();
+                place.text = "";
                 date.text = $"{now.Day} {Months[now.Month - 1]} {now.Year} · {now:HH:mm}";
                 FillEmotions();
             }
 
             current = null;
+            freshPresent = !vintage && modeWord == "acum";
             ShowCard(true);
 
-            // 3. Așteptăm să se așeze rama pe ecran, apoi salvăm exact zona cărții ca imagine.
+            // Locul (strada și orașul) vine de la server; cartea se salvează după ce îl avem (sau fără el).
+            if (!vintage) yield return ResolvePlace(name => place.text = name);
+
+            // 3. Așteptăm să se așeze rama pe ecran, apoi salvăm exact zona cărții ca imagine (fără mesajul de jos).
+            router.HideToast();
             yield return null;
             yield return null;
             yield return new WaitForEndOfFrame();
-            current = SaveCardFromScreen();
+            current = SaveCardFromScreen(card);
             busy = false;
             router.Toast(current != null
                 ? "Cartea poștală e salvată în aplicație (Meniu → Cărțile mele poștale)."
                 : "Cartea poștală nu s-a putut salva.", 3.5f);
         }
 
-        string PlaceName()
+        /// <summary>
+        /// Unde e făcută cartea: în Piața Victoriei știm noi numele; în rest strada și orașul, de la server
+        /// (OpenStreetMap). Fără localizare sau fără răspuns: gol (cartea apare doar cu data).
+        /// </summary>
+        IEnumerator ResolvePlace(Action<string> done)
         {
-            if (tracker == null || !tracker.Fix.HasValue) return "";
+            if (tracker == null || !tracker.Fix.HasValue) { done(""); yield break; }
             var f = tracker.Fix.Value;
-            // Piața Victoriei (Operă–Catedrală) și Timișoara; în altă parte, coordonatele.
             if (f.Latitude > 45.7505 && f.Latitude < 45.7560 && f.Longitude > 21.2235 && f.Longitude < 21.2275)
-                return "Piața Victoriei, Timișoara";
-            if (f.Latitude > 45.70 && f.Latitude < 45.81 && f.Longitude > 21.14 && f.Longitude < 21.33)
-                return "Timișoara";
-            return $"{f.Latitude.ToString("F4", CultureInfo.InvariantCulture)}, {f.Longitude.ToString("F4", CultureInfo.InvariantCulture)}";
+            {
+                done("Piața Victoriei, Timișoara");
+                yield break;
+            }
+            string name = "";
+            yield return PlaceApi.Name(f.Latitude, f.Longitude, n => name = n);
+            bool inTimisoara = f.Latitude > 45.70 && f.Latitude < 45.81 && f.Longitude > 21.14 && f.Longitude < 21.33;
+            done(name.Length > 0 ? name : inTimisoara ? "Timișoara" : "");
         }
 
         /// <summary>Iconițele emoțiilor din jur (cel mult 5, fără repetări) și câte urme sunt.</summary>
@@ -180,7 +225,7 @@ namespace ThreeTimes.UI
         }
 
         /// <summary>Decupează din ecran zona cărții și o salvează (JPEG). Întoarce numele fișierului.</summary>
-        string SaveCardFromScreen()
+        string SaveCardFromScreen(VisualElement card)
         {
             var screen = ScreenCapture.CaptureScreenshotAsTexture();
             if (screen == null) return null;
@@ -212,15 +257,68 @@ namespace ThreeTimes.UI
             }
         }
 
+        // ---------------------------------------------------------------- tripticul
+
+        /// <summary>O poză din ce se vede prin cameră, fără interfață (ca la cartea poștală).</summary>
+        public IEnumerator CaptureClean(Action<Texture2D> done)
+        {
+            var previous = root.style.display;
+            root.style.display = DisplayStyle.None;
+            yield return null;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            root.style.display = previous;
+            done?.Invoke(shot);
+        }
+
+        /// <summary>
+        /// Pune cele trei poze în tripticul de pe ecran (1900 · acum · visat), apoi îl salvează ca o carte poștală.
+        /// Pozele trec în grija tripticului (se șterg la închidere).
+        /// </summary>
+        public IEnumerator ShowTriptych(Texture2D past, string pastWord, Texture2D present, Texture2D future)
+        {
+            if (triptych == null) yield break;
+            busy = true;
+            ClearPhoto();
+            ClearTriptych();
+            triptychTextures.AddRange(new[] { past, present, future });
+            if (past != null) triptychPast.style.backgroundImage = new StyleBackground(past);
+            if (present != null) triptychPresent.style.backgroundImage = new StyleBackground(present);
+            if (future != null) triptychFuture.style.backgroundImage = new StyleBackground(future);
+            triptychPastWord.text = string.IsNullOrEmpty(pastWord) ? "1900" : pastWord;
+            var now = DateTime.Now;
+            triptychPlace.text = "";
+            triptychDate.text = $"{now.Day} {Months[now.Month - 1]} {now.Year} · {now:HH:mm}";
+
+            current = null;
+            freshPresent = false;
+            ShowCard(true, true);
+
+            yield return ResolvePlace(name => triptychPlace.text = name);
+            router.HideToast();
+            yield return null;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            current = SaveCardFromScreen(triptych);
+            busy = false;
+            router.Toast(current != null
+                ? "Tripticul e salvat în aplicație (Meniu → Cărțile mele poștale)."
+                : "Tripticul nu s-a putut salva.", 3.5f);
+        }
+
         // ---------------------------------------------------------------- afișare
 
         /// <summary>fresh = cartea tocmai făcută (rama vie); altfel o carte din colecție (imaginea salvată).</summary>
-        void ShowCard(bool fresh)
+        void ShowCard(bool fresh, bool isTriptych = false)
         {
             IsOpen = true;
-            UIRouter.SetVisible(card, fresh);
+            UIRouter.SetVisible(card, fresh && !isTriptych);
+            if (triptych != null) UIRouter.SetVisible(triptych, fresh && isTriptych);
             UIRouter.SetVisible(savedImage, !fresh);
             UIRouter.SetVisible(deleteButton, !fresh);
+            UIRouter.SetVisible(deleteConfirm, false);
+            if (triptychButton != null) UIRouter.SetVisible(triptychButton, fresh && !isTriptych && freshPresent);
             UIRouter.SetVisible(overlay, true);
         }
 
@@ -229,9 +327,12 @@ namespace ThreeTimes.UI
             if (!IsOpen || busy) return;
             IsOpen = false;
             UIRouter.SetVisible(overlay, false);
+            UIRouter.SetVisible(deleteConfirm, false);
             ClearPhoto();
             ClearSaved();
+            ClearTriptych();
             current = null;
+            freshPresent = false;
         }
 
         void ClearPhoto()
@@ -239,6 +340,15 @@ namespace ThreeTimes.UI
             photo.style.backgroundImage = StyleKeyword.None;
             if (photoTexture != null) UnityEngine.Object.Destroy(photoTexture);
             photoTexture = null;
+        }
+
+        void ClearTriptych()
+        {
+            foreach (var p in new[] { triptychPast, triptychPresent, triptychFuture })
+                if (p != null) p.style.backgroundImage = StyleKeyword.None;
+            foreach (var t in triptychTextures)
+                if (t != null) UnityEngine.Object.Destroy(t);
+            triptychTextures.Clear();
         }
 
         void ClearSaved()
@@ -288,6 +398,12 @@ namespace ThreeTimes.UI
             uri = AndroidGallery.SaveJpeg(bytes, current);
             if (uri != null) PostcardStore.SetGalleryUri(current, uri);
             return uri;
+        }
+
+        void HideDeleteConfirm()
+        {
+            UIRouter.SetVisible(deleteConfirm, false);
+            if (IsOpen && current != null && !savedImage.ClassListContains("hidden")) UIRouter.SetVisible(deleteButton, true);
         }
 
         void DeleteCurrent()

@@ -297,6 +297,13 @@
                             <ui:Label name="menu-night-text" text="Seara în Trecut: după ceas" class="list-item__text" picking-mode="Ignore" />
                             <ui:VisualElement class="icon icon--chevron" picking-mode="Ignore" />
                         </ui:Button>
+                        <!-- Plimbări înregistrate: o sesiune AR filmată afară se redă acasă (ArSessionRecorder) -->
+                        <ui:Button name="menu-record" class="list-item">
+                            <ui:Label name="menu-record-text" text="Înregistrează o plimbare" class="list-item__text" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="menu-playback" class="list-item">
+                            <ui:Label name="menu-playback-text" text="Redă ultima plimbare" class="list-item__text" picking-mode="Ignore" />
+                        </ui:Button>
                         <ui:Button name="menu-clear-traces" class="list-item">
                             <ui:Label text="Șterge urmele mele de test" class="list-item__text" picking-mode="Ignore" />
                         </ui:Button>
@@ -943,14 +950,55 @@
                             </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
+                    <!-- Tripticul: același loc în Trecut, acum și visat (PostcardView.ShowTriptych) -->
+                    <ui:VisualElement name="postcard-triptych" class="postcard-card triptych-card hidden">
+                        <ui:Label text="Același loc, trei timpuri" class="triptych-title" />
+                        <ui:VisualElement class="row triptych-panels">
+                            <ui:VisualElement class="triptych-panel">
+                                <ui:VisualElement name="triptych-photo-past" class="triptych-photo" />
+                                <ui:Label name="triptych-word-past" text="1900" class="triptych-word triptych-word--past" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="triptych-panel">
+                                <ui:VisualElement name="triptych-photo-present" class="triptych-photo" />
+                                <ui:Label text="acum" class="triptych-word" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="triptych-panel">
+                                <ui:VisualElement name="triptych-photo-future" class="triptych-photo" />
+                                <ui:Label text="visat" class="triptych-word triptych-word--future" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="row postcard-caption triptych-caption">
+                            <ui:VisualElement class="grow">
+                                <ui:Label name="triptych-place" text="" class="postcard-meta" />
+                                <ui:Label name="triptych-date" text="" class="postcard-meta" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="logo postcard-logo">
+                                <ui:Label text="3" class="logo__three" />
+                                <ui:Label text="Times" class="logo__times" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                     <ui:VisualElement name="postcard-saved" class="postcard-saved hidden" />
                 </ui:VisualElement>
+                <ui:Button name="postcard-triptych-btn" text="Fă un triptic · 1900 · acum · visat" class="btn btn--secondary triptych-btn hidden" />
                 <ui:VisualElement class="row postcard-actions">
                     <ui:Button name="postcard-share" text="Trimite" class="btn btn--primary grow" />
                     <ui:Button name="postcard-save" text="În galerie" class="btn btn--secondary grow gap-left" />
                 </ui:VisualElement>
-                <ui:Button name="postcard-delete" text="Șterge din aplicație" class="btn btn--ghost hidden" />
+                <ui:Button name="postcard-delete" text="Șterge din aplicație" class="btn btn--danger postcard-delete hidden" />
+                <ui:VisualElement name="postcard-delete-confirm" class="postcard-delete-confirm hidden">
+                    <ui:Label text="Ștergi cartea poștală din aplicație?" class="postcard-delete-confirm__text" />
+                    <ui:VisualElement class="row">
+                        <ui:Button name="postcard-delete-no" text="Nu" class="btn btn--secondary grow" />
+                        <ui:Button name="postcard-delete-yes" text="Da, șterge" class="btn btn--danger-solid grow gap-left" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
             </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Cât se face tripticul: blochează atingerile și spune în ce timp suntem (MainScreenView.TriptychRoutine) -->
+        <ui:VisualElement name="triptych-progress" class="fill hidden triptych-progress">
+            <ui:Label name="triptych-progress-label" text="Se developează tripticul…" class="triptych-progress__label" />
         </ui:VisualElement>
 
         <!-- Fotografierea unei urme (selfie / locul / locul cu urmele) -->

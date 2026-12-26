@@ -739,6 +739,7 @@ namespace ThreeTimes.UI
             else
             {
                 hasMineBounds = false;
+                mineList = null;
                 if (hasViewBeforeMine)
                 {
                     hasViewBeforeMine = false;
@@ -791,16 +792,9 @@ namespace ThreeTimes.UI
                     mineMinLng = Math.Min(mineMinLng, t.longitude);
                     mineMaxLng = Math.Max(mineMaxLng, t.longitude);
                 }
-                // Dacă nicio urmă nu se vede acum, mutăm harta pe cea mai nouă (prima din listă).
-                if (!AnyMarkerVisible())
-                {
-                    followMe = false;
-                    centerLat = list[0].latitude;
-                    centerLng = list[0].longitude;
-                    Layout();
-                }
-                router.Toast(list.Count == 1 ? "O urmă lăsată de tine." :
-                             list.Count < 20 ? $"{list.Count} urme lăsate de tine." : $"{list.Count} de urme lăsate de tine.", 2.5f);
+                // Cardul de jos răsfoiește urmele tale, de la cea mai nouă (prima din listă): ‹ › mută harta la fiecare.
+                mineList = list;
+                ShowMine(0);
             });
         }
 
@@ -856,13 +850,33 @@ namespace ThreeTimes.UI
             ShowCard(group[cardIndex]);
             bool many = group.Count > 1;
             UIRouter.SetVisible(cardNav, many);
-            if (many) cardIndexLabel.text = $"{cardIndex + 1} din {group.Count} urme aici";
+            if (many) cardIndexLabel.text = group == mineList
+                ? $"{cardIndex + 1} din {group.Count} {(group.Count < 20 ? "urme" : "de urme")} ale tale"
+                : $"{cardIndex + 1} din {group.Count} urme aici";
         }
 
         void StepCard(int step)
         {
             if (cardGroup == null || cardGroup.Count < 2) return;
-            ShowGroup(cardGroup, (cardIndex + step + cardGroup.Count) % cardGroup.Count);
+            int next = (cardIndex + step + cardGroup.Count) % cardGroup.Count;
+            if (cardGroup == mineList) ShowMine(next);
+            else ShowGroup(cardGroup, next);
+        }
+
+        // „Harta mea”: toate urmele tale, răsfoite din card (decis 26 dec); harta se mută la fiecare.
+        List<SavedTrace> mineList;
+
+        void ShowMine(int index)
+        {
+            if (mineList == null || mineList.Count == 0) return;
+            ShowGroup(mineList, index);
+            var t = mineList[cardIndex];
+            followMe = false;
+            userMoved = true;
+            centerLat = t.latitude;
+            centerLng = t.longitude;
+            if (zoom < 16) { zoom = 16; ClearTileElements(); }
+            Layout();
         }
 
         void ShowCard(SavedTrace t)

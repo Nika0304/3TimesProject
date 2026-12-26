@@ -529,8 +529,11 @@ namespace ThreeTimes.UI
                 if (!IsOpen || AccountSession.IsSignedIn || busy || registerMode) return;
                 if (!string.Equals((email ?? "").Trim(), typed, StringComparison.OrdinalIgnoreCase))
                 {
-                    // Ai ales parola altui cont: nu intrăm cu ea.
-                    ShowError($"Parola aleasă e pentru {email}. Pentru {typed}, scrie parola.");
+                    // Ai ales parola altui cont: nu intrăm cu ea. La următoarea atingere pe câmpul de parolă fereastra
+                    // cu parolele salvate apare din nou, ca să poți alege contul bun (sau scrii parola).
+                    offeredFor = "";
+                    passwordField.Blur();
+                    ShowError($"Parola aleasă e pentru {email}. Atinge din nou câmpul de parolă ca să alegi alta, sau scrie parola.");
                     return;
                 }
                 SavedLogins.Add(typed);
@@ -570,6 +573,9 @@ namespace ThreeTimes.UI
         void OfferSave(string email, string password)
         {
             if (!DeviceCredentials.Supported || string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password)) return;
+            // Nu mai întrebăm pentru un email a cărui parolă e deja salvată de pe telefonul acesta, nici după ce ai
+            // spus o dată „Nu” pentru el (altfel întrebarea apărea la fiecare intrare).
+            if (SavedLogins.Has(email) || SavedLogins.Declined(email)) return;
             DeviceCredentials.SavePassword(email, password, (kind, detail, _) =>
             {
                 if (kind == "saved")
@@ -577,7 +583,11 @@ namespace ThreeTimes.UI
                     SavedLogins.Add(email);
                     TestLog.Add("Parolă salvată (Google / Samsung Pass)");
                 }
-                else if (kind == "cancelled") TestLog.Add("Salvarea parolei: refuzată");
+                else if (kind == "cancelled")
+                {
+                    SavedLogins.Decline(email);
+                    TestLog.Add("Salvarea parolei: refuzată (nu mai întrebăm pentru emailul acesta)");
+                }
                 else if (kind == "error") TestLog.Add($"Salvarea parolei n-a mers: {detail}");
             });
         }
@@ -908,9 +918,24 @@ namespace ThreeTimes.UI
             PlayerPrefs.Save();
         }
 
-        static System.Collections.Generic.HashSet<string> Load() =>
+        // Emailurile pentru care ai spus „Nu” la salvarea parolei: nu mai întrebăm.
+        const string DeclinedKey = "declined-save-logins";
+
+        public static bool Declined(string email) => Load(DeclinedKey).Contains(Norm(email));
+
+        public static void Decline(string email)
+        {
+            string e = Norm(email);
+            if (e.Length == 0) return;
+            var all = Load(DeclinedKey);
+            if (!all.Add(e)) return;
+            PlayerPrefs.SetString(DeclinedKey, string.Join("\n", all));
+            PlayerPrefs.Save();
+        }
+
+        static System.Collections.Generic.HashSet<string> Load(string key = Key) =>
             new System.Collections.Generic.HashSet<string>(
-                PlayerPrefs.GetString(Key, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
+                PlayerPrefs.GetString(key, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
 
         static string Norm(string email) => (email ?? "").Trim().ToLowerInvariant();
     }
